@@ -71,6 +71,7 @@ button.chip[aria-pressed="true"]{background:var(--dest);border-color:var(--dest)
 .dep .r b{display:inline-block;font-size:.78rem;border:1px solid currentColor;border-radius:4px;padding:0 5px;margin-right:6px;color:var(--accent)}
 .dep .to{font-size:.82rem;color:var(--dest);font-weight:700}
 .dep .to span{font-weight:400;color:var(--muted)}
+.dep .to i{font-style:normal;white-space:nowrap}
 .walk{font-size:.8rem;font-weight:700;color:var(--accent)}
 .walk.tight{color:var(--warn)}
 .walk.late{color:var(--muted)}
@@ -240,7 +241,7 @@ async function render(){
   for(const p of POLES){const s=STOPS[p[0]];const dm=dist(lat,lon,p[2]/1e5,p[3]/1e5);if(dm<=cfg.radius)near.push({pid:s[0],name:s[1],pole:p[1],dm});}
   if(!near.length){list.innerHTML=`<div class="empty">半径${cfg.radius}m以内に都営バスのバス停がありません。範囲を広げてみてください</div>`;return;}
   // 帰れる場所ごとの到着候補バス停(番号)
-  const destSets=cfg.dests.map(d=>{const s=new Set();STOPS.forEach((x,i)=>{if(dist(d.lat,d.lon,x[3]/1e5,x[4]/1e5)<=400)s.add(i);});return s;});
+  const destSets=cfg.dests.map(d=>{const m=new Map();STOPS.forEach((x,i)=>{const dm=dist(d.lat,d.lon,x[3]/1e5,x[4]/1e5);if(dm<=400)m.set(i,dm);});return m;});
   const useDests=cfg.dests.map((d,i)=>i).filter(i=>cfg.filter==="all"||String(i)===cfg.filter);
   const svT=activeServices(today),svY=activeServices(yest);
   const files=await Promise.all([...new Set(near.map(x=>x.pid))].map(async pid=>[pid,await stopFile(pid)]));
@@ -258,13 +259,23 @@ async function render(){
       let hit=null;
       if(cfg.dests.length){
         const pat=f.p[pi];
-        for(let k=0;k<pat.length&&!hit;k+=2){for(const di of useDests){if(destSets[di].has(pat[k])){hit={di,stop:STOPS[pat[k]][1],arr:t+pat[k+1]};break;}}}
+        // 帰れる場所にいちばん近いバス停で降りる(同じなら先に着く方)
+        for(let k=0;k<pat.length;k+=2){for(const di of useDests){const dm=destSets[di].get(pat[k]);
+          if(dm!==undefined&&(!hit||dm<hit.dm))hit={di,dm,stop:STOPS[pat[k]][1],arr:t+pat[k+1]};}}
         if(!hit)continue;
       }
       out.push({t,route:f.r[ri],head:f.h[hi],nb,walk,hit,miss:t<n.min+walk});
       }
     }
   }
+  // 同じ便が近くの複数のバス停に止まるときは、間に合う中でいちばん歩かないバス停だけ残す
+  const best=new Map();
+  for(const d of out){
+    if(!d.hit){best.set(best.size,d);continue;}
+    const k=`${d.route}|${d.head}|${d.hit.di}|${d.hit.arr}`;const o=best.get(k);
+    if(!o||(o.miss&&!d.miss)||(o.miss===d.miss&&d.walk<o.walk))best.set(k,d);
+  }
+  out.length=0;out.push(...best.values());
   out.sort((a,b)=>a.t-b.t||a.nb.dm-b.nb.dm);
   list.textContent="";
   if(!out.length){list.innerHTML=`<div class="empty">${cfg.dests.length?"これから3時間以内に、帰れる場所へ行くバスはありません":"これから3時間以内のバスはありません"}</div>`;return;}
@@ -276,7 +287,7 @@ async function render(){
     row.innerHTML=`<div class="t">${hm(d.t)}</div>
       <div class="st"><span class="stoplabel">${esc(d.nb.name)}</span>${d.nb.pole?`<span class="pole">${esc(+d.nb.pole||d.nb.pole)}番のりば</span>`:""}</div>
       <div class="r"><b>${esc(d.route)}</b>${esc(d.head)}行</div>
-      ${d.hit?`<div class="to">→ ${esc(cfg.dests[d.hit.di].name)} <span>${esc(d.hit.stop)} 約${hm(d.hit.arr)}着</span></div>`:""}
+      ${d.hit?`<div class="to">→ ${esc(cfg.dests[d.hit.di].name)} <span>${d.hit.stop!==cfg.dests[d.hit.di].name?esc(d.hit.stop)+" ":""}<i>約${hm(d.hit.arr)}着</i></span></div>`:""}
       <div class="walk${d.miss?" late":(margin<=3?" tight":"")}">${wtxt}</div>
       <div class="in${!d.miss&&diff<=10?" soon":""}">${diff===0?"まもなく":`あと${diff}分`}</div>`;
     list.appendChild(row);
