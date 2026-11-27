@@ -1,64 +1,64 @@
-実行: 2026-11-27T22:50:13Z
+実行: 2026-11-27T22:53:27Z
 == public GTFS-RT VehiclePosition
 URL: https://api-public.odpt.org/api/v4/gtfs/realtime/ToeiBus
-結果: 200 37813 application/octet-stream
+結果: 200 38937 application/octet-stream
 CORS: Access-Control-Allow-Origin: *
 
 .
 .2.0.......S
-.D921"K
+.C202"K
 .
-.04601-1-85-160-0746*.0020. .B.
-.D921..D921.
-..{.B.W..C..:.0302-03(......S
-.E522"K
+.00107-1-01-160-0744*.0030. .B.
+.C202..C202.
+....B.q..C..:.2579-01(......S
+.A572"K
 .
-.04601-2-85-160-0746*.0020. .B.
-.E522..E522.
-.Ue.B....C..:.2543-02(......S
-.H995"K
+.00107-1-01-160-0733*.0030. .B.
+.A572..A572.
+....B.x..C..:.2596-01(......S
+.F636"K
 .
-.72801-1-85-160-0742*.0180. .B.
-.H995..H995.
-....B....C..:.1050-02(......S
-.L187"K
+.00107-2-01-160-0742*.0030. .B.
+.F636..F636.
+....B....C..:.2589-01(......S
+.F625"K
 .
-.72801-1-85-160-073
+.00107-2-01-160-073
 == key GTFS-RT VehiclePosition
 URL: https://api.odpt.org/api/v4/gtfs/realtime/ToeiBus?KEY
-結果: 200 37813 application/octet-stream
+結果: 200 38937 application/octet-stream
 CORS: Access-Control-Allow-Origin: *
 
 .
 .2.0.......S
-.D921"K
+.C202"K
 .
-.04601-1-85-160-0746*.0020. .B.
-.D921..D921.
-..{.B.W..C..:.0302-03(......S
-.E522"K
+.00107-1-01-160-0744*.0030. .B.
+.C202..C202.
+....B.q..C..:.2579-01(......S
+.A572"K
 .
-.04601-2-85-160-0746*.0020. .B.
-.E522..E522.
-.Ue.B....C..:.2543-02(......S
-.H995"K
+.00107-1-01-160-0733*.0030. .B.
+.A572..A572.
+....B.x..C..:.2596-01(......S
+.F636"K
 .
-.72801-1-85-160-0742*.0180. .B.
-.H995..H995.
-....B....C..:.1050-02(......S
-.L187"K
+.00107-2-01-160-0742*.0030. .B.
+.F636..F636.
+....B....C..:.2589-01(......S
+.F625"K
 .
-.72801-1-85-160-073
+.00107-2-01-160-073
 == public odpt:Bus
 URL: https://api-public.odpt.org/api/v4/odpt:Bus?odpt:operator=odpt.Operator:Toei
-結果: 200 424984 application/json; charset=utf-8
+結果: 200 427306 application/json; charset=utf-8
 CORS: Access-Control-Allow-Origin: *
-[{"@id":"urn:ucode:_00001C0000000000000100000322AC57","@type":"odpt:Bus","dc:date":"2026-11-28T07:50:01+09:00","@context":"http://vocab.odpt.org/context_odpt_Bus.jsonld","dct:valid":"2026-11-28T07:50:31+09:00","odpt:note":"......... ........................... .................................","owl
+[{"@id":"urn:ucode:_00001C0000000000000100000322AC57","@type":"odpt:Bus","dc:date":"2026-11-28T07:53:01+09:00","@context":"http://vocab.odpt.org/context_odpt_Bus.jsonld","dct:valid":"2026-11-28T07:53:31+09:00","odpt:note":"......... ........................... .................................","owl
 == key odpt:Bus
 URL: https://api.odpt.org/api/v4/odpt:Bus?odpt:operator=odpt.Operator:Toei&KEY
-結果: 200 424984 application/json; charset=utf-8
+結果: 200 427306 application/json; charset=utf-8
 CORS: Access-Control-Allow-Origin: *
-[{"@id":"urn:ucode:_00001C0000000000000100000322AC57","@type":"odpt:Bus","dc:date":"2026-11-28T07:50:01+09:00","@context":"http://vocab.odpt.org/context_odpt_Bus.jsonld","dct:valid":"2026-11-28T07:50:31+09:00","odpt:note":"......... ........................... .................................","owl
+[{"@id":"urn:ucode:_00001C0000000000000100000322AC57","@type":"odpt:Bus","dc:date":"2026-11-28T07:53:01+09:00","@context":"http://vocab.odpt.org/context_odpt_Bus.jsonld","dct:valid":"2026-11-28T07:53:31+09:00","odpt:note":"......... ........................... .................................","owl
 == key GTFS-RT TripUpdate
 URL: https://api.odpt.org/api/v4/gtfs/realtime/toei_odpt_train_trip_update?KEY
 結果: 404 16 text/html; charset=utf-8
