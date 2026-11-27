@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a7a4f">
+<title>帰りの都営バス</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=BIZ+UDGothic:wght@700&display=swap">
+<style>
+:root{
+  --bg:#f3f6f4; --surface:#ffffff; --fg:#17231d; --muted:#5d6b64; --line:#d9e2dd;
+  --accent:#0a7a4f; --accent-soft:#e1f1e9; --warn:#b4540a; --led:#0a7a4f; --dest:#1d5fae; --dest-bg:#e3ecf8;
+  --font-body:"BIZ UDPGothic","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+  --font-num:"BIZ UDGothic","Hiragino Sans","Noto Sans JP",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f1512; --surface:#18211c; --fg:#e6eee9; --muted:#9aaba2; --line:#2a362f;
+  --accent:#3fc48a; --accent-soft:#183a2a; --warn:#f0a35c; --led:#57d99c; --dest:#8db8f0; --dest-bg:#1b2a40; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1512; --surface:#18211c; --fg:#e6eee9; --muted:#9aaba2; --line:#2a362f;
+  --accent:#3fc48a; --accent-soft:#183a2a; --warn:#f0a35c; --led:#57d99c; --dest:#8db8f0; --dest-bg:#1b2a40; color-scheme:dark}
+*{box-sizing:border-box}
+html{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 40px}
+.wrap{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+h1{font-size:1.35rem;margin:0;line-height:1.3}
+.sub{color:var(--muted);font-size:.85rem;margin:2px 0 0}
+.clock{font-family:var(--font-num);font-size:2.4rem;line-height:1;color:var(--led);font-variant-numeric:tabular-nums}
+.clock small{display:block;font-family:var(--font-body);font-size:.8rem;color:var(--muted);text-align:right;margin-top:4px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.panel h2{font-size:.95rem;margin:0;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.panel h2 small{font-weight:400;color:var(--muted);font-size:.78rem}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn{border:1px solid var(--accent);background:var(--accent);color:var(--surface);font-weight:700;padding:7px 14px;border-radius:8px}
+.btn.ghost{background:var(--surface);color:var(--accent)}
+.btn.small{padding:3px 10px;font-size:.82rem}
+button.chip{font-size:.9rem;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:6px 12px;border-radius:999px}
+button.chip[aria-pressed="true"]{background:var(--dest);border-color:var(--dest);color:var(--surface);font-weight:700}
+.status{font-size:.85rem;color:var(--muted)}
+.status b{color:var(--fg)}
+.search{display:flex;flex-direction:column;gap:6px}
+.search input{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);width:100%}
+.results{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.results:empty{display:none}
+.results button{background:var(--surface);border:0;border-bottom:1px solid var(--line);color:var(--fg);text-align:left;padding:9px 12px}
+.results button:last-child{border-bottom:0}
+.results button small{color:var(--muted);margin-left:6px}
+.dests{display:flex;flex-direction:column;gap:6px}
+.destrow{display:flex;align-items:center;gap:8px}
+.destrow .nm{flex:1;min-width:0;font-weight:700;color:var(--dest)}
+.destrow .nm small{display:block;font-weight:400;color:var(--muted);font-size:.75rem}
+.list{background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.dep{display:grid;grid-template-columns:auto 1fr auto;gap:3px 12px;padding:10px 14px;border-bottom:1px solid var(--line);align-items:center}
+.dep:last-child{border-bottom:0}
+.dep .t{grid-column:1;grid-row:1 / span 4;font-family:var(--font-num);font-size:1.45rem;font-variant-numeric:tabular-nums}
+.dep .in{grid-column:3;grid-row:1 / span 4;font-family:var(--font-num);font-size:.95rem;text-align:right;white-space:nowrap}
+.dep .in.soon{color:var(--warn)}
+.dep > div:not(.t):not(.in){grid-column:2;min-width:0}
+.dep .st{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.stoplabel{white-space:nowrap;font-size:.95rem;font-weight:700;padding:3px 10px;background:var(--accent);color:var(--surface);border-radius:6px}
+.pole{font-size:.8rem;font-weight:700}
+.dep .r{font-weight:700;font-size:.92rem}
+.dep .r b{display:inline-block;font-size:.78rem;border:1px solid currentColor;border-radius:4px;padding:0 5px;margin-right:6px;color:var(--accent)}
+.dep .to{font-size:.82rem;color:var(--dest);font-weight:700}
+.dep .to span{font-weight:400;color:var(--muted)}
+.walk{font-size:.8rem;font-weight:700;color:var(--accent)}
+.walk.tight{color:var(--warn)}
+.walk.late{color:var(--muted)}
+.dep.miss{opacity:.45}
+.dep.miss .stoplabel{background:var(--muted)}
+.empty{padding:14px;color:var(--muted);font-size:.9rem}
+.more{display:block;width:100%;font-size:.85rem;background:none;border:0;border-top:1px solid var(--line);color:var(--accent);padding:10px}
+.note{font-size:.78rem;color:var(--muted);line-height:1.7}
+.note a{color:var(--accent)}
+select{font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <h1>帰りの都営バス</h1>
+    <p class="sub">近くのバス停から、帰れる場所へ行くバスを今から乗れる順に</p>
+  </div>
+  <div class="clock" id="clock">--:--<small id="today"></small></div>
+</header>
+
+<section class="panel" aria-labelledby="h-here">
+  <h2 id="h-here">いまいる場所 <small id="radius-wrap">半径 <select id="radius" aria-label="探す範囲"><option value="200">200m</option><option value="400" selected>400m</option><option value="600">600m</option><option value="800">800m</option></select></small></h2>
+  <div class="status" id="here-status">まだ場所が決まっていません</div>
+  <div class="row">
+    <button class="btn" id="use-gps">現在地を使う</button>
+    <button class="btn ghost" id="pick-here">バス停名で選ぶ</button>
+  </div>
+  <div class="search" id="here-search" hidden>
+    <input type="search" id="here-q" placeholder="バス停名（ひらがなでもOK）" autocomplete="off">
+    <div class="results" id="here-results"></div>
+  </div>
+</section>
+
+<section class="panel" aria-labelledby="h-dest">
+  <h2 id="h-dest">帰れる場所 <small id="dest-count"></small></h2>
+  <div class="dests" id="dests"></div>
+  <div class="row" id="dest-add-row">
+    <button class="btn ghost small" id="add-dest">＋ バス停名で追加</button>
+    <button class="btn ghost small" id="add-dest-here">＋ いまいる場所を追加</button>
+  </div>
+  <div class="search" id="dest-search" hidden>
+    <input type="search" id="dest-q" placeholder="降りたいバス停名（例: 葛西駅前）" autocomplete="off">
+    <div class="results" id="dest-results"></div>
+  </div>
+</section>
+
+<div class="row" id="filter" aria-label="行き先で絞り込み"></div>
+<div class="list" id="list"><div class="empty">場所を決めると、ここにバスが出ます</div></div>
+
+<div class="note">
+  <ul>
+    <li>時刻は東京都交通局の時刻表（公共交通オープンデータセンター提供のデータ、<span id="feedver"></span>）です。遅れは反映していません。</li>
+    <li>徒歩時間は直線距離から目安で出しています（分速80m、道の回り道ぶんを少し足しています）。</li>
+    <li>帰れる場所は、登録したバス停から半径400m以内のバス停に止まる便を表示します。到着時刻は目安です。</li>
+    <li>設定はこのスマホにだけ保存されます。</li>
+  </ul>
+</div>
+</div>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pad=x=>String(x).padStart(2,"0");
+const hm=m=>`${pad(Math.floor(m/60)%24)}:${pad(m%60)}`;
+const LS="tokyo-bus";
+let cfg={dests:[],radius:400,filter:"all",here:null,useGps:false};
+try{Object.assign(cfg,JSON.parse(localStorage.getItem(LS)||"{}"));}catch(e){}
+const save=()=>{try{localStorage.setItem(LS,JSON.stringify(cfg))}catch(e){}};
+
+let STOPS=null,POLES=null,SERV=null;const cache={};
+let showAll=false;
+
+function dist(a,b,c,d){const k=Math.PI/180,x=(d-b)*k*Math.cos((a+c)/2*k),y=(c-a)*k;return Math.sqrt(x*x+y*y)*6371000;}
+const toHira=s=>s.replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
+const norm=s=>toHira((s||"").normalize("NFKC").replace(/\s/g,""));
+
+function nowJST(){
+  const p=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date());
+  const g=t=>p.find(x=>x.type===t).value;
+  return {y:+g("year"),mo:+g("month"),d:+g("day"),min:+g("hour")*60+ +g("minute")};
+}
+function ymd(y,mo,d){const t=new Date(Date.UTC(y,mo-1,d));return {key:`${t.getUTCFullYear()}${pad(t.getUTCMonth()+1)}${pad(t.getUTCDate())}`,dow:(t.getUTCDay()+6)%7,label:`${t.getUTCMonth()+1}月${t.getUTCDate()}日`};}
+function activeServices(day){
+  const s=new Set();
+  for(const [sid,[bits,st,en]] of Object.entries(SERV.c)){if(bits[day.dow]==="1"&&day.key>=st&&day.key<=en)s.add(sid);}
+  const x=SERV.x[day.key]||{};for(const [sid,t] of Object.entries(x)){if(t===1)s.add(sid);else s.delete(sid);}
+  return s;
+}
+
+async function loadJSON(u){const r=await fetch(u);if(!r.ok)throw new Error(u+" "+r.status);return r.json();}
+async function stopFile(pid){
+  if(!(pid in cache))cache[pid]=loadJSON(`data/s/${pid}.json`).catch(()=>null);
+  return cache[pid];
+}
+
+function nearParents(lat,lon,r){
+  const set=new Set();
+  for(const s of STOPS){if(dist(lat,lon,s[3]/1e5,s[4]/1e5)<=r)set.add(s[0]);}
+  return set;
+}
+let STOP_IX={};
+
+function searchStops(q){
+  const n=norm(q);if(!n)return [];
+  const out=[];
+  for(const s of STOPS){const nm=norm(s[1]),k=s[2]||"";
+    const score=nm.startsWith(n)||k.startsWith(n)?0:(nm.includes(n)||k.includes(n)?1:9);
+    if(score<9)out.push([score,s]);}
+  out.sort((a,b)=>a[0]-b[0]||a[1][1].length-b[1][1].length);
+  return out.slice(0,12).map(x=>x[1]);
+}
+function bindSearch(inp,box,onPick){
+  inp.addEventListener("input",()=>{
+    box.textContent="";
+    for(const s of searchStops(inp.value)){
+      const b=document.createElement("button");b.type="button";
+      b.innerHTML=`${esc(s[1])}<small>${esc(s[2]||"")}</small>`;
+      b.onclick=()=>{inp.value="";box.textContent="";onPick(s);};box.appendChild(b);
+    }
+  });
+}
+
+function renderHere(){
+  const st=$("here-status");
+  if(!cfg.here){st.textContent="まだ場所が決まっていません";return;}
+  st.innerHTML=`<b>${esc(cfg.here.name)}</b> の半径${cfg.radius}m`;
+}
+function renderDests(){
+  const box=$("dests");box.textContent="";
+  cfg.dests.forEach((d,i)=>{
+    const row=document.createElement("div");row.className="destrow";
+    row.innerHTML=`<div class="nm">${esc(d.name)}<small>${esc(d.from||"")}</small></div>`;
+    const ren=document.createElement("button");ren.className="btn ghost small";ren.textContent="名前";
+    ren.onclick=()=>{const v=prompt("帰れる場所の名前",d.name);if(v&&v.trim()){d.name=v.trim().slice(0,20);save();renderDests();render();}};
+    const del=document.createElement("button");del.className="btn ghost small";del.textContent="削除";
+    del.onclick=()=>{cfg.dests.splice(i,1);if(cfg.filter===String(i)||+cfg.filter>=cfg.dests.length)cfg.filter="all";save();renderDests();render();};
+    row.append(ren,del);box.appendChild(row);
+  });
+  if(!cfg.dests.length)box.innerHTML=`<div class="status">家の最寄りなど、帰れるバス停を最大5か所まで登録できます</div>`;
+  $("dest-count").textContent=`${cfg.dests.length}/5`;
+  $("dest-add-row").hidden=cfg.dests.length>=5;
+  if(cfg.dests.length>=5)$("dest-search").hidden=true;
+  const f=$("filter");f.textContent="";
+  if(cfg.dests.length>1){
+    const mk=(v,l)=>{const b=document.createElement("button");b.className="chip";b.textContent=l;b.setAttribute("aria-pressed",cfg.filter===v);b.onclick=()=>{cfg.filter=v;save();renderDests();render();};f.appendChild(b);};
+    mk("all","すべて");cfg.dests.forEach((d,i)=>mk(String(i),d.name));
+  }
+}
+function addDest(name,lat,lon,from){
+  if(cfg.dests.length>=5)return;
+  cfg.dests.push({name:name.slice(0,20),lat,lon,from});save();renderDests();render();
+}
+
+async function render(){
+  const n=nowJST();const today=ymd(n.y,n.mo,n.d),yest=ymd(n.y,n.mo,n.d-1);
+  $("clock").firstChild.nodeValue=hm(n.min);$("today").textContent=today.label;
+  const list=$("list");
+  if(!STOPS)return;
+  if(!cfg.here){list.innerHTML=`<div class="empty">「現在地を使う」か「バス停名で選ぶ」で、いまいる場所を決めてください</div>`;return;}
+  const {lat,lon}=cfg.here;
+  // 近くの親バス停と、そののりばの距離
+  const near=[];
+  for(const p of POLES){const s=STOPS[p[0]];const dm=dist(lat,lon,p[2]/1e5,p[3]/1e5);if(dm<=cfg.radius)near.push({pid:s[0],name:s[1],pole:p[1],dm});}
+  if(!near.length){list.innerHTML=`<div class="empty">半径${cfg.radius}m以内に都営バスのバス停がありません。範囲を広げてみてください</div>`;return;}
+  // 帰れる場所ごとの到着候補バス停(番号)
+  const destSets=cfg.dests.map(d=>{const s=new Set();STOPS.forEach((x,i)=>{if(dist(d.lat,d.lon,x[3]/1e5,x[4]/1e5)<=400)s.add(i);});return s;});
+  const useDests=cfg.dests.map((d,i)=>i).filter(i=>cfg.filter==="all"||String(i)===cfg.filter);
+  const svT=activeServices(today),svY=activeServices(yest);
+  const files=await Promise.all([...new Set(near.map(x=>x.pid))].map(async pid=>[pid,await stopFile(pid)]));
+  const F=Object.fromEntries(files);
+  const out=[];
+  for(const nb of near){
+    const f=F[nb.pid];if(!f||!f.d[nb.pole])continue;
+    const walk=Math.ceil(nb.dm*1.25/80);
+    for(const [t0,ri,hi,vi,pi] of f.d[nb.pole]){
+      const sid=f.v[vi];const ts=[];
+      if(svT.has(sid))ts.push(t0);
+      if(svY.has(sid)&&t0>=1440)ts.push(t0-1440);
+      for(const t of ts){
+      if(t<n.min||t>n.min+180)continue;
+      let hit=null;
+      if(cfg.dests.length){
+        const pat=f.p[pi];
+        for(let k=0;k<pat.length&&!hit;k+=2){for(const di of useDests){if(destSets[di].has(pat[k])){hit={di,stop:STOPS[pat[k]][1],arr:t+pat[k+1]};break;}}}
+        if(!hit)continue;
+      }
+      out.push({t,route:f.r[ri],head:f.h[hi],nb,walk,hit,miss:t<n.min+walk});
+      }
+    }
+  }
+  out.sort((a,b)=>a.t-b.t||a.nb.dm-b.nb.dm);
+  list.textContent="";
+  if(!out.length){list.innerHTML=`<div class="empty">${cfg.dests.length?"これから3時間以内に、帰れる場所へ行くバスはありません":"これから3時間以内のバスはありません"}</div>`;return;}
+  const limit=showAll?out.length:25;
+  for(const d of out.slice(0,limit)){
+    const diff=d.t-n.min,margin=diff-d.walk,leave=d.t-d.walk;
+    const row=document.createElement("div");row.className="dep"+(d.miss?" miss":"");
+    const wtxt=d.miss?`徒歩約${d.walk}分（${Math.round(d.nb.dm)}m）・間に合わない`:(margin<=0?`徒歩約${d.walk}分・今すぐ出発`:`徒歩約${d.walk}分・${hm(leave)}までに出発`);
+    row.innerHTML=`<div class="t">${hm(d.t)}</div>
+      <div class="st"><span class="stoplabel">${esc(d.nb.name)}</span>${d.nb.pole?`<span class="pole">${esc(+d.nb.pole||d.nb.pole)}番のりば</span>`:""}</div>
+      <div class="r"><b>${esc(d.route)}</b>${esc(d.head)}行</div>
+      ${d.hit?`<div class="to">→ ${esc(cfg.dests[d.hit.di].name)} <span>${esc(d.hit.stop)} 約${hm(d.hit.arr)}着</span></div>`:""}
+      <div class="walk${d.miss?" late":(margin<=3?" tight":"")}">${wtxt}</div>
+      <div class="in${!d.miss&&diff<=10?" soon":""}">${diff===0?"まもなく":`あと${diff}分`}</div>`;
+    list.appendChild(row);
+  }
+  if(out.length>25){const b=document.createElement("button");b.className="more";b.textContent=showAll?"閉じる":`このあと全${out.length}本を見る`;b.onclick=()=>{showAll=!showAll;render();};list.appendChild(b);}
+}
+
+function gps(){
+  const st=$("here-status");
+  if(!navigator.geolocation){st.textContent="この端末では現在地が使えません。バス停名で選んでください";return;}
+  st.textContent="現在地を調べています…";
+  navigator.geolocation.getCurrentPosition(p=>{
+    cfg.here={name:"現在地",lat:p.coords.latitude,lon:p.coords.longitude};cfg.useGps=true;save();renderHere();render();
+  },e=>{st.textContent=e.code===1?"位置情報が許可されていません。ブラウザの設定で許可するか、バス停名で選んでください":"現在地が取れませんでした。もう一度押すか、バス停名で選んでください";},{enableHighAccuracy:true,timeout:15000,maximumAge:60000});
+}
+
+async function init(){
+  $("radius").value=String(cfg.radius);
+  $("radius").onchange=()=>{cfg.radius=+$("radius").value;save();renderHere();render();};
+  $("use-gps").onclick=gps;
+  $("pick-here").onclick=()=>{const s=$("here-search");s.hidden=!s.hidden;if(!s.hidden)$("here-q").focus();};
+  $("add-dest").onclick=()=>{const s=$("dest-search");s.hidden=!s.hidden;if(!s.hidden)$("dest-q").focus();};
+  $("add-dest-here").onclick=()=>{
+    if(!cfg.here){alertBox("先に、いまいる場所を決めてください");return;}
+    const v=prompt("この場所の名前（例: 家）","家");if(v&&v.trim())addDest(v.trim(),cfg.here.lat,cfg.here.lon,cfg.here.name==="現在地"?"現在地から登録":cfg.here.name+" 付近");
+  };
+  renderDests();renderHere();
+  try{
+    [STOPS,SERV]=await Promise.all([loadJSON("data/stops.json"),loadJSON("data/services.json")]).then(([a,b])=>{POLES=a.p;return [a.s,b];});
+  }catch(e){$("list").innerHTML=`<div class="empty">時刻データを読み込めませんでした。通信できる場所でもう一度開いてください</div>`;return;}
+  STOP_IX=Object.fromEntries(STOPS.map((s,i)=>[s[0],i]));
+  $("feedver").textContent=(SERV.v||"").slice(0,8).replace(/(\d{4})(\d\d)(\d\d)/,"$1年$2月$3日版");
+  bindSearch($("here-q"),$("here-results"),s=>{cfg.here={name:s[1],lat:s[3]/1e5,lon:s[4]/1e5};cfg.useGps=false;save();$("here-search").hidden=true;renderHere();render();});
+  bindSearch($("dest-q"),$("dest-results"),s=>{addDest(s[1],s[3]/1e5,s[4]/1e5,s[1]+" の近く");$("dest-search").hidden=true;});
+  if(cfg.useGps)gps();
+  render();
+}
+function alertBox(msg){$("here-status").textContent=msg;}
+init();
+setInterval(render,30000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){if(cfg.useGps)gps();else render();}});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>

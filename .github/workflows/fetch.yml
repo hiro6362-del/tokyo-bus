@@ -1,15 +1,18 @@
-name: 都営バスの時刻データを取得
+name: 時刻データを取得して公開
 on:
   workflow_dispatch:
   schedule:
     - cron: "30 23 28 * *"   # 毎月29日 8:30 JST
   push:
-    paths: [".github/workflows/fetch.yml", "tools/**"]
+    branches: [main]
+    paths: [".github/workflows/**", "tools/**", "app/**"]
 permissions:
   contents: write
+  pages: write
+  id-token: write
 concurrency: fetch
 jobs:
-  fetch:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,26 +23,35 @@ jobs:
           set -u
           mkdir -p work
           if [ -z "${ODPT_KEY:-}" ]; then echo "::error::ODPT_KEY が登録されていません"; exit 1; fi
-          echo "ODPT_KEY は登録済み (長さ ${#ODPT_KEY})"
           code=$(curl -sS -L -o work/gtfs.zip -w '%{http_code}' \
             "https://api.odpt.org/api/v4/files/Toei/data/ToeiBus-GTFS.zip?acl:consumerKey=${ODPT_KEY}" || echo 000)
           echo "api.odpt.org: HTTP $code"
-          if [ "$code" != "200" ]; then
-            code2=$(curl -sS -L -o work/gtfs.zip -w '%{http_code}' \
-              "https://api-public.odpt.org/api/v4/files/Toei/data/ToeiBus-GTFS.zip" || echo 000)
-            echo "api-public.odpt.org: HTTP $code2"
-            [ "$code2" = "200" ] || { echo "::error::ダウンロード失敗 (key: $code / public: $code2)"; exit 1; }
-            echo "SOURCE=public (key: HTTP $code)" >> "$GITHUB_ENV"
-          else
-            echo "SOURCE=key" >> "$GITHUB_ENV"
-          fi
+          [ "$code" = "200" ] || { echo "::error::ダウンロード失敗 HTTP $code"; exit 1; }
           unzip -o -q work/gtfs.zip -d work/gtfs
-      - name: 中身の概要を保存
-        run: python3 tools/inspect_gtfs.py work/gtfs "$SOURCE" > data/gtfs-info.txt || (mkdir -p data && python3 tools/inspect_gtfs.py work/gtfs "$SOURCE" > data/gtfs-info.txt)
-      - name: コミット
+      - name: アプリ用データに変換
+        run: |
+          mkdir -p site
+          cp -r app/. site/
+          python3 tools/build_data.py work/gtfs site/data
+          python3 tools/inspect_gtfs.py work/gtfs key > data/gtfs-info.txt
+          python3 tools/sample.py site/data data-sample
+          du -sh site/data
+      - name: 確認用データをコミット
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
-          git add data
+          git add data data-sample
           git diff --cached --quiet || git commit -m "都営バスの時刻データを更新"
           git push
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
