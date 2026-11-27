@@ -225,6 +225,7 @@ function renderTabs(){
   $("tab-del").hidden=state.tabs.length<2;
 }
 function switchTab(){
+  if(detail&&history.state&&history.state.detail){try{history.back()}catch(e){}}
   detail=null;
   ["here-search","dest-search","board-search"].forEach(id=>$(id).hidden=true);
   renderTabs();$("radius").value=String(cfg.radius);renderDests();renderHere();render();
@@ -443,8 +444,13 @@ function gps(){
 }
 
 async function init(){
-  $("list").addEventListener("click",e=>{const b=e.target.closest("button[data-stop]");if(!b)return;detail=b.dataset.stop;onlyDest=true;render();window.scrollTo(0,0);});
-  $("back").onclick=()=>{detail=null;render();window.scrollTo(0,0);};
+  $("list").addEventListener("click",e=>{const b=e.target.closest("button[data-stop]");if(!b)return;const wasOpen=!!detail;detail=b.dataset.stop;onlyDest=true;
+    // スマホの戻るボタンで一覧に戻れるよう、履歴を1つ積む
+    try{if(!wasOpen)history.pushState({detail:true},"");}catch(e){}
+    render();window.scrollTo(0,0);});
+  const closeDetail=()=>{if(!detail)return;detail=null;render();window.scrollTo(0,0);};
+  $("back").onclick=()=>{if(history.state&&history.state.detail)history.back();else closeDetail();};
+  window.addEventListener("popstate",closeDetail);
   $("only-dest").onclick=()=>{onlyDest=!onlyDest;render();};
   renderTabs();
   $("tab-ren").onclick=()=>{const t=state.tabs[state.cur];const v=prompt("タブの名前",t.name);if(v&&v.trim()){t.name=v.trim().slice(0,10);save();renderTabs();}};
