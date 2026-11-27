@@ -34,6 +34,8 @@ jobs:
           try "key odpt:Bus" "https://api.odpt.org/api/v4/odpt:Bus?odpt:operator=odpt.Operator:Toei&KEY" "https://api.odpt.org/api/v4/odpt:Bus?odpt:operator=odpt.Operator:Toei&$K"
           try "key GTFS-RT TripUpdate" "https://api.odpt.org/api/v4/gtfs/realtime/toei_odpt_train_trip_update?KEY" "https://api.odpt.org/api/v4/gtfs/realtime/ToeiBus_trip_update?$K"
           sed -i "s/${ODPT_KEY}/***/g" $out
+          mkdir -p data-sample && curl -sS -o data-sample/rt.bin "https://api-public.odpt.org/api/v4/gtfs/realtime/ToeiBus"
+          date -u +%FT%TZ > data-sample/rt.time
           git config user.name "github-actions[bot]"
           git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
-          git add $out && git commit -m "リアルタイム取得テストの結果" && git pull --rebase && git push
+          git add $out data-sample/rt.bin data-sample/rt.time && git commit -m "リアルタイム取得テストの結果" && git pull --rebase && git push

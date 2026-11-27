@@ -81,7 +81,8 @@ for r in rows("stop_times.txt"):
     st[r["trip_id"]].append((int(r["stop_sequence"]), r["stop_id"], minutes(r["departure_time"] or r["arrival_time"]), nfkc(r.get("stop_headsign")), r.get("pickup_type") == "1"))
 
 # 親ごとに: ルート名・行き先・ダイヤ・停車パターンの表と、のりばごとの発車リスト
-per = defaultdict(lambda: {"r": {}, "h": {}, "v": {}, "p": {}, "poles": defaultdict(list)})
+per = defaultdict(lambda: {"r": {}, "h": {}, "v": {}, "p": {}, "u": {}, "poles": defaultdict(list)})
+UPSTREAM = 15  # 遅れ計算用に、手前の何停留所ぶんの時刻を持つか
 
 
 def ix(table, key):
@@ -115,7 +116,21 @@ for tid, seq in st.items():
         if key not in d["p"]:
             d["p"][key] = (len(d["p"]), downstream)
         pole_no = pole.split("-", 1)[1] if "-" in pole else ""
-        d["poles"][pole_no].append([t, ix(d["r"], rname), ix(d["h"], shead or thead), ix(d["v"], sid), d["p"][key][0]])
+        # 手前の停留所と、そこを何分前に出るか(正確な値。リアルタイム位置から遅れを出すのに使う)
+        upstream = []
+        seen_u = {parent}
+        for _, p0, t0, _, _ in reversed(seq[:i]):
+            par0 = pole_parent.get(p0, p0.split("-")[0])
+            if par0 in seen_u:
+                continue
+            seen_u.add(par0)
+            upstream.append((pidx[par0], t - t0))
+            if len(upstream) >= UPSTREAM:
+                break
+        ukey = tuple(upstream)
+        if ukey not in d["u"]:
+            d["u"][ukey] = len(d["u"])
+        d["poles"][pole_no].append([t, ix(d["r"], rname), ix(d["h"], shead or thead), ix(d["v"], sid), d["p"][key][0], d["u"][ukey], tid])
 
 os.makedirs(os.path.join(out, "s"), exist_ok=True)
 with open(os.path.join(out, "stops.json"), "w", encoding="utf-8") as f:
@@ -129,7 +144,9 @@ for parent, d in per.items():
         pats[n] = [v for pair in downstream for v in pair]
     obj = {
         "r": list(d["r"]), "h": list(d["h"]), "v": list(d["v"]), "p": pats,
-        # のりば番号 -> [[発車分, ルート, 行き先, ダイヤ, パターン], ...] (発車分の順)
+        # u: 手前の停留所 [バス停番号, 何分前, ...] (近い順)
+        "u": [[v for pair in k for v in pair] for k, _ in sorted(d["u"].items(), key=lambda x: x[1])],
+        # のりば番号 -> [[発車分, ルート, 行き先, ダイヤ, パターン, 手前パターン, trip_id], ...] (発車分の順)
         "d": {k: sorted(v) for k, v in sorted(d["poles"].items())},
     }
     with open(os.path.join(out, "s", parent + ".json"), "w", encoding="utf-8") as f:

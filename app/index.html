@@ -74,6 +74,8 @@ button.chip[aria-pressed="true"]{background:var(--dest);border-color:var(--dest)
 .dep .to span{font-weight:400;color:var(--muted)}
 .dep .to i{font-style:normal;white-space:nowrap}
 .walk{font-size:.8rem;font-weight:700;color:var(--accent)}
+.rt{font-size:.8rem;font-weight:700;color:var(--dest)}
+.rt.late{color:var(--warn)}
 .walk.tight{color:var(--warn)}
 .walk.late{color:var(--muted)}
 .dep.miss{opacity:.45}
@@ -184,7 +186,8 @@ select{font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:6
 
 <div class="note">
   <ul>
-    <li>時刻は東京都交通局の時刻表（公共交通オープンデータセンター提供のデータ、<span id="feedver"></span>）です。遅れは反映していません。</li>
+    <li>時刻は東京都交通局の時刻表（公共交通オープンデータセンター提供のデータ、<span id="feedver"></span>）です。</li>
+    <li>🚌 の行は、走っているバスの位置（東京都交通局のリアルタイム情報）から出した目安です。30秒ごとに更新します。</li>
     <li>徒歩時間は直線距離から目安で出しています（分速80m、道の回り道ぶんを少し足しています）。</li>
     <li>降りる場所は、登録したバス停から半径400m以内のバス停に止まる便を表示します。到着時刻は目安です。</li>
     <li>「登録したバス停」では、現在地を使うと徒歩時間も出ます（使わないときは徒歩時間なしで表示）。</li>
@@ -360,7 +363,56 @@ function addBoard(s){
   const used=new Set(cfg.boards.map(b=>b.color));const free=COLORS.find(c=>!used.has(c[0]));
   cfg.boards.push({id:s[0],name:s[1],color:free?free[0]:"green"});save();$("board-search").hidden=true;$("board-q").value="";$("board-results").textContent="";renderHere();render();
 }
+// --- リアルタイム(都営バスの走行位置 GTFS-RT。トークン不要) ---
+const RT_URL="https://api-public.odpt.org/api/v4/gtfs/realtime/ToeiBus";
+let RT=null,rtAt=0,rtBusy=false;
+function pb(buf){
+  const out=[];let i=0;const n=buf.length;
+  const varint=()=>{let r=0,m=1,b;do{b=buf[i++];r+=(b&127)*m;m*=128;}while(b&128&&i<n);return r;};
+  while(i<n){const tag=varint(),f=Math.floor(tag/8),w=tag&7;
+    if(w===0)out.push([f,varint()]);
+    else if(w===2){const l=varint();out.push([f,buf.subarray(i,i+l)]);i+=l;}
+    else if(w===1)i+=8;else if(w===5)i+=4;else break;}
+  return out;
+}
+const TD=new TextDecoder();
+function parseRT(buf){
+  const m=new Map();
+  for(const [f,v] of pb(buf)){if(f!==2||!(v instanceof Uint8Array))continue;
+    for(const [f2,v2] of pb(v)){if(f2!==4||!(v2 instanceof Uint8Array))continue;
+      let trip=null,stop=null,status=2,ts=0;
+      for(const [f3,v3] of pb(v2)){
+        if(f3===1&&v3 instanceof Uint8Array){for(const [f4,v4] of pb(v3))if(f4===1&&v4 instanceof Uint8Array)trip=TD.decode(v4);}
+        else if(f3===7&&v3 instanceof Uint8Array)stop=TD.decode(v3);
+        else if(f3===4)status=v3;else if(f3===5)ts=v3;}
+      const x=stop?STOP_IX[stop.split("-")[0]]:undefined;
+      if(trip&&x!==undefined)m.set(trip,{x,status,ts});}}
+  return m;
+}
+async function loadRT(){
+  if(rtBusy||document.hidden||Date.now()-rtAt<25000)return;rtBusy=true;
+  try{const r=await fetch(RT_URL,{cache:"no-store"});if(r.ok){RT=parseRT(new Uint8Array(await r.arrayBuffer()));rtAt=Date.now();render();}}
+  catch(e){}finally{rtBusy=false;}
+}
+// 走っているバスの位置と時刻表を比べて、遅れ(分)と何停留所前かを出す
+function rtOf(d){
+  if(!RT||!d.trip)return null;const v=RT.get(d.trip);if(!v)return null;
+  const tsMin=((v.ts+9*3600)%86400)/60;
+  const late=sched=>{let x=tsMin-sched;if(x<-720)x+=1440;if(x>720)x-=1440;return Math.max(0,Math.round(x));};
+  const self=STOP_IX[d.nb.pid];
+  if(v.x===self)return {away:0,stopped:v.status===1,delay:late(d.t%1440)};
+  if(d.up)for(let j=0;j<d.up.length;j+=2)if(d.up[j]===v.x)return {away:j/2+1,delay:late((d.t-d.up[j+1]+1440)%1440)};
+  if(d.down)for(let j=0;j<d.down.length;j+=2)if(d.down[j]===v.x)return {passed:true};
+  return {away:99,delay:null};
+}
+function rtLine(d){
+  const r=d.rt;if(!r)return "";
+  const where=r.away===0?(r.stopped?"このバス停に停車中":"まもなく到着"):r.away>=99?"まだ遠く":`${r.away}つ前`;
+  const dl=r.delay===null?"":r.delay>=2?`約${r.delay}分遅れ（${hm(d.et)}ごろ）`:"ほぼ定刻";
+  return `<div class="rt${r.delay>=5?" late":""}">🚌 ${[where,dl].filter(Boolean).join("・")}</div>`;
+}
 async function render(){
+  loadRT();
   const n=nowJST();const today=ymd(n.y,n.mo,n.d),yest=ymd(n.y,n.mo,n.d-1);
   $("clock").firstChild.nodeValue=hm(n.min);$("today").textContent=today.label;
   const list=$("list");
@@ -390,12 +442,12 @@ async function render(){
     const f=F[nb.pid];if(!f||!f.d[nb.pole])continue;
     const bw=saved?(cfg.boards.find(b=>b.id===nb.pid)||{}).walk:null;
     const walk=saved?(+bw||0):nb.dm===null?0:Math.ceil(nb.dm*1.25/80);
-    for(const [t0,ri,hi,vi,pi] of f.d[nb.pole]){
+    for(const [t0,ri,hi,vi,pi,ui,trip] of f.d[nb.pole]){
       const sid=f.v[vi];const ts=[];
       if(svT.has(sid))ts.push(t0);
       if(svY.has(sid)&&t0>=1440)ts.push(t0-1440);
       for(const t of ts){
-      if(t<n.min||(!detail&&t>n.min+180))continue;
+      if(t<n.min-30||(!detail&&t>n.min+180))continue;
       let hit=null;
       if(cfg.dests.length){
         const pat=f.p[pi];
@@ -404,7 +456,10 @@ async function render(){
           if(dm!==undefined&&(!hit||dm<hit.dm))hit={di,dm,stop:STOPS[pat[k]][1],arr:t+pat[k+1]};}}
         if(!hit&&(!detail||onlyDest))continue;
       }
-      out.push({t,route:f.r[ri],head:f.h[hi],nb,walk,hit,miss:t<n.min+walk});
+      const d={t,route:f.r[ri],head:f.h[hi],nb,walk,hit,trip,up:f.u?f.u[ui]:null,down:f.p[pi]};
+      d.rt=rtOf(d);d.et=t+(d.rt&&d.rt.delay>0?d.rt.delay:0);
+      if(d.et<n.min||(d.rt&&d.rt.passed))continue;  // もう出た便(遅れていればまだ表示)
+      d.miss=d.et<n.min+walk;out.push(d);
       }
     }
   }
@@ -424,7 +479,7 @@ async function render(){
   const limit=showAll||detail?out.length:25;let lastH=-1;
   for(const d of out.slice(0,limit)){
     if(detail&&Math.floor(d.t/60)!==lastH){lastH=Math.floor(d.t/60);const h=document.createElement("div");h.className="hour";h.textContent=`${lastH%24}時台`;list.appendChild(h);}
-    const diff=d.t-n.min,margin=diff-d.walk,leave=d.t-d.walk;
+    const diff=d.et-n.min,margin=diff-d.walk,leave=d.et-d.walk;
     const row=document.createElement("div");row.className="dep"+(d.miss?" miss":"");
     const wtxt=d.nb.dm===null&&!d.walk?"":d.miss?`徒歩${d.nb.dm===null?"":"約"}${d.walk}分${d.nb.dm===null?"":`（${Math.round(d.nb.dm)}m）`}・間に合わない`:(margin<=0?`徒歩${d.nb.dm===null?"":"約"}${d.walk}分・今すぐ出発`:`徒歩${d.nb.dm===null?"":"約"}${d.walk}分・${hm(leave)}までに出発`);
     row.innerHTML=`<div class="t">${hm(d.t)}</div>
@@ -432,6 +487,7 @@ async function render(){
       <div class="r"><b>${esc(d.route)}</b>${esc(d.head)}行</div>
       ${d.hit?`<div class="to">→ ${esc(cfg.dests[d.hit.di].name)} <span>${d.hit.stop!==cfg.dests[d.hit.di].name?esc(d.hit.stop)+" ":""}<i>約${hm(d.hit.arr)}着</i></span></div>`:""}
       ${wtxt?`<div class="walk${d.miss?" late":(margin<=3?" tight":"")}">${wtxt}</div>`:""}
+      ${rtLine(d)}
       <div class="in${!d.miss&&diff<=10?" soon":""}">${diff===0?"まもなく":`あと${diff}分`}</div>`;
     list.appendChild(row);
   }
