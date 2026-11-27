@@ -78,6 +78,13 @@ button.chip[aria-pressed="true"]{background:var(--dest);border-color:var(--dest)
 .walk.late{color:var(--muted)}
 .dep.miss{opacity:.45}
 .dep.miss .stoplabel{background:var(--muted)}
+button.stoplabel{font:inherit;font-size:.95rem;font-weight:700;border:0;cursor:pointer}
+button.stoplabel::after{content:" ›"}
+.detail-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.detail-head h2{margin:0;font-size:1.1rem;flex:1 1 auto}
+.detail-head h2 .stoplabel{font-size:1.1rem;padding:4px 12px;display:inline-block}
+body.detail .panel,body.detail .tabwrap,body.detail #filter,body.detail #bfilter{display:none}
+.hour{font-family:var(--font-num);font-size:.8rem;color:var(--muted);background:var(--bg);padding:4px 14px;border-bottom:1px solid var(--line)}
 .tabwrap{display:flex;flex-direction:column;gap:4px;margin-top:-6px}
 .tabbar{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;border-bottom:2px solid var(--line);padding-bottom:0}
 .tab{flex:0 0 auto;border:0;background:none;color:var(--muted);font-weight:700;padding:8px 14px;border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap}
@@ -166,6 +173,11 @@ select{font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:6
 
 <div class="row" id="bfilter" aria-label="乗るバス停で絞り込み"></div>
 <div class="row" id="filter" aria-label="行き先で絞り込み"></div>
+<div class="detail-head" id="detail-head" hidden>
+  <button class="btn ghost small" id="back">← もどる</button>
+  <h2 id="detail-name"></h2>
+  <button class="chip mode" id="only-dest" aria-pressed="true">降りる場所へ行く便だけ</button>
+</div>
 <div class="list" id="list"><div class="empty">場所を決めると、ここにバスが出ます</div></div>
 
 <div class="note">
@@ -213,6 +225,7 @@ function renderTabs(){
   $("tab-del").hidden=state.tabs.length<2;
 }
 function switchTab(){
+  detail=null;
   ["here-search","dest-search","board-search"].forEach(id=>$(id).hidden=true);
   renderTabs();$("radius").value=String(cfg.radius);renderDests();renderHere();render();
 }
@@ -316,6 +329,7 @@ function addDest(name,lat,lon,from){
 
 const colorOf=pid=>{const b=cfg.boards.find(x=>x.id===pid);return b&&COLORS.some(c=>c[0]===b.color)?b.color:"green";};
 let openColor=null;
+let detail=null,onlyDest=true;
 function renderBoards(){
   const box=$("boards");box.textContent="";
   cfg.boards.forEach((b,i)=>{
@@ -348,15 +362,18 @@ async function render(){
   const list=$("list");
   if(!STOPS)return;
   const saved=cfg.mode==="saved";
-  if(saved&&!cfg.boards.length){list.innerHTML=`<div class="empty">「＋ バス停名で追加」で、乗るバス停を登録してください</div>`;return;}
-  if(!saved&&!cfg.here){list.innerHTML=`<div class="empty">「現在地を使う」か「バス停名で選ぶ」で、いまいる場所を決めてください</div>`;return;}
+  document.body.classList.toggle("detail",!!detail);$("detail-head").hidden=!detail;
+  if(detail){$("detail-name").innerHTML=`<span class="stoplabel sc-${colorOf(detail)}">${esc(STOPS[STOP_IX[detail]][1])}</span>`;
+    $("only-dest").hidden=!cfg.dests.length;$("only-dest").setAttribute("aria-pressed",onlyDest);}
+  if(!detail&&saved&&!cfg.boards.length){list.innerHTML=`<div class="empty">「＋ バス停名で追加」で、乗るバス停を登録してください</div>`;return;}
+  if(!detail&&!saved&&!cfg.here){list.innerHTML=`<div class="empty">「現在地を使う」か「バス停名で選ぶ」で、いまいる場所を決めてください</div>`;return;}
   const here=saved?(cfg.useGps?cfg.here:null):cfg.here;
   // 近くの親バス停と、そののりばの距離
   const near=[];
   const boardIds=new Set(cfg.boards.filter(b=>cfg.bfilter==="all"||b.id===cfg.bfilter).map(b=>b.id));
   for(const p of POLES){const s=STOPS[p[0]];
     const dm=here?dist(here.lat,here.lon,p[2]/1e5,p[3]/1e5):null;
-    if(saved?boardIds.has(s[0]):dm<=cfg.radius)near.push({pid:s[0],name:s[1],pole:p[1],dm});}
+    if(detail?s[0]===detail:saved?boardIds.has(s[0]):dm<=cfg.radius)near.push({pid:s[0],name:s[1],pole:p[1],dm});}
   if(!near.length){list.innerHTML=`<div class="empty">半径${cfg.radius}m以内に都営バスのバス停がありません。範囲を広げてみてください</div>`;return;}
   // 降りる場所ごとの到着候補バス停(番号)
   const destSets=cfg.dests.map(d=>{const m=new Map();STOPS.forEach((x,i)=>{const dm=dist(d.lat,d.lon,x[3]/1e5,x[4]/1e5);if(dm<=400)m.set(i,dm);});return m;});
@@ -373,14 +390,14 @@ async function render(){
       if(svT.has(sid))ts.push(t0);
       if(svY.has(sid)&&t0>=1440)ts.push(t0-1440);
       for(const t of ts){
-      if(t<n.min||t>n.min+180)continue;
+      if(t<n.min||(!detail&&t>n.min+180))continue;
       let hit=null;
       if(cfg.dests.length){
         const pat=f.p[pi];
         // 降りる場所にいちばん近いバス停で降りる(同じなら先に着く方)
         for(let k=0;k<pat.length;k+=2){for(const di of useDests){const dm=destSets[di].get(pat[k]);
           if(dm!==undefined&&(!hit||dm<hit.dm))hit={di,dm,stop:STOPS[pat[k]][1],arr:t+pat[k+1]};}}
-        if(!hit)continue;
+        if(!hit&&(!detail||onlyDest))continue;
       }
       out.push({t,route:f.r[ri],head:f.h[hi],nb,walk,hit,miss:t<n.min+walk});
       }
@@ -389,6 +406,7 @@ async function render(){
   // 同じ便が近くの複数のバス停に止まるときは、間に合う中でいちばん歩かないバス停だけ残す
   const best=new Map();
   for(const d of out){
+    if(detail){best.set(best.size,d);continue;}
     if(!d.hit){best.set(best.size,d);continue;}
     const k=`${d.route}|${d.head}|${d.hit.di}|${d.hit.arr}`;const o=best.get(k);
     if(!o||(o.miss&&!d.miss)||(o.miss===d.miss&&d.walk<o.walk))best.set(k,d);
@@ -396,21 +414,23 @@ async function render(){
   out.length=0;out.push(...best.values());
   out.sort((a,b)=>a.t-b.t||a.nb.dm-b.nb.dm);
   list.textContent="";
+  if(detail&&!out.length){list.innerHTML=`<div class="empty">今日このあと${cfg.dests.length&&onlyDest?"降りる場所へ行く":""}便はありません</div>`;return;}
   if(!out.length){list.innerHTML=`<div class="empty">${cfg.dests.length?"これから3時間以内に、降りる場所へ行くバスはありません":"これから3時間以内のバスはありません"}</div>`;return;}
-  const limit=showAll?out.length:25;
+  const limit=showAll||detail?out.length:25;let lastH=-1;
   for(const d of out.slice(0,limit)){
+    if(detail&&Math.floor(d.t/60)!==lastH){lastH=Math.floor(d.t/60);const h=document.createElement("div");h.className="hour";h.textContent=`${lastH%24}時台`;list.appendChild(h);}
     const diff=d.t-n.min,margin=diff-d.walk,leave=d.t-d.walk;
     const row=document.createElement("div");row.className="dep"+(d.miss?" miss":"");
     const wtxt=d.nb.dm===null?"":d.miss?`徒歩約${d.walk}分（${Math.round(d.nb.dm)}m）・間に合わない`:(margin<=0?`徒歩約${d.walk}分・今すぐ出発`:`徒歩約${d.walk}分・${hm(leave)}までに出発`);
     row.innerHTML=`<div class="t">${hm(d.t)}</div>
-      <div class="st"><span class="stoplabel sc-${colorOf(d.nb.pid)}">${esc(d.nb.name)}</span>${d.nb.pole?`<span class="pole">${esc(+d.nb.pole||d.nb.pole)}番のりば</span>`:""}</div>
+      <div class="st">${detail?"":`<button class="stoplabel sc-${colorOf(d.nb.pid)}" data-stop="${d.nb.pid}">${esc(d.nb.name)}</button>`}${d.nb.pole?`<span class="pole">${esc(+d.nb.pole||d.nb.pole)}番のりば</span>`:""}</div>
       <div class="r"><b>${esc(d.route)}</b>${esc(d.head)}行</div>
       ${d.hit?`<div class="to">→ ${esc(cfg.dests[d.hit.di].name)} <span>${d.hit.stop!==cfg.dests[d.hit.di].name?esc(d.hit.stop)+" ":""}<i>約${hm(d.hit.arr)}着</i></span></div>`:""}
       ${wtxt?`<div class="walk${d.miss?" late":(margin<=3?" tight":"")}">${wtxt}</div>`:""}
       <div class="in${!d.miss&&diff<=10?" soon":""}">${diff===0?"まもなく":`あと${diff}分`}</div>`;
     list.appendChild(row);
   }
-  if(out.length>25){const b=document.createElement("button");b.className="more";b.textContent=showAll?"閉じる":`このあと全${out.length}本を見る`;b.onclick=()=>{showAll=!showAll;render();};list.appendChild(b);}
+  if(!detail&&out.length>25){const b=document.createElement("button");b.className="more";b.textContent=showAll?"閉じる":`このあと全${out.length}本を見る`;b.onclick=()=>{showAll=!showAll;render();};list.appendChild(b);}
 }
 
 function gps(){
@@ -423,6 +443,9 @@ function gps(){
 }
 
 async function init(){
+  $("list").addEventListener("click",e=>{const b=e.target.closest("button[data-stop]");if(!b)return;detail=b.dataset.stop;onlyDest=true;render();window.scrollTo(0,0);});
+  $("back").onclick=()=>{detail=null;render();window.scrollTo(0,0);};
+  $("only-dest").onclick=()=>{onlyDest=!onlyDest;render();};
   renderTabs();
   $("tab-ren").onclick=()=>{const t=state.tabs[state.cur];const v=prompt("タブの名前",t.name);if(v&&v.trim()){t.name=v.trim().slice(0,10);save();renderTabs();}};
   $("tab-del").onclick=()=>{if(state.tabs.length<2)return;const t=state.tabs[state.cur];if(!confirm(`「${t.name}」タブを削除しますか？`))return;
