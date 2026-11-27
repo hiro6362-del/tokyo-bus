@@ -1,0 +1,84 @@
+取得元: key
+
+== agency.txt (1行)
+agency_id,agency_name,agency_url,agency_timezone,agency_lang,agency_phone,agency_fare_url,agency_email
+8000020130001,都営バス,https://www.kotsu.metro.tokyo.jp/bus/,Asia/Tokyo,ja,,,
+
+== agency_jp.txt (1行)
+agency_id,agency_official_name,agency_zip_number,agency_address,agency_president_pos,agency_president_name
+8000020130001,東京都交通局,163-8001,東京都新宿区西新宿２丁目８－１,東京都交通局長,
+
+== attributions.txt (2行)
+attribution_id,agency_id,route_id,trip_id,organization_name,is_producer,is_operator,is_authority,is_data_source,attribution_url,attribution_email
+,,,,東京都交通局,0,1,1,1,https://www.kotsu.metro.tokyo.jp/,
+,,,,公共交通オープンデータ協議会,1,0,0,0,https://www.odpt.org/,
+
+== calendar.txt (60行)
+service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date
+01-100,0,0,0,0,0,0,1,20261127,20291126
+01-160,0,0,0,0,0,1,0,20261127,20291126
+01-170,1,1,1,1,1,0,0,20261127,20291126
+
+== calendar_dates.txt (280行)
+service_id,date,exception_type
+09-172,20261127,1
+09-170,20261127,2
+81-171,20261130,1
+
+== fare_attributes.txt (43行)
+fare_id,price,ic_price,currency_type,payment_method,transfers,transfer_duration
+100__100_,100,-1,JPY,0,0,0
+180_178_90_89,180,178,JPY,0,0,0
+190_189_100_95,190,189,JPY,0,0,0
+
+== fare_rules.txt (20482行)
+fare_id,route_id,origin_id,destination_id,contains_id
+210_210_110_105,002,,,
+210_210_110_105,003,,,
+210_210_110_105,006,,,
+
+== feed_info.txt (1行)
+feed_publisher_name,feed_publisher_url,feed_lang,feed_start_date,feed_end_date,feed_version
+東京都交通局,https://www.kotsu.metro.tokyo.jp/,ja,20261127,20291126,20261127_030813
+
+== office_jp.txt (20行)
+office_id,office_name,office_url,office_phone
+57,南千住営業所,,
+13,新宿支所,,
+25,青梅支所,,
+
+== routes.txt (150行)
+route_id,agency_id,route_short_name,route_long_name,route_desc,route_type,route_url,route_color,route_text_color,jp_parent_route_id
+002,8000020130001,波０１（ＮＭ０１）,,,3,https://tobus.jp/blsys/navi?VCD=cresultapr&ECD=rsirslt&LCD=&RTMCD=2,F1B34E,350800,
+003,8000020130001,市０１,,,3,https://tobus.jp/blsys/navi?VCD=cresultapr&ECD=rsirslt&LCD=&RTMCD=3,B779B7,FAF6FB,
+006,8000020130001,都０１（Ｔ０１）,,,3,https://tobus.jp/blsys/navi?VCD=cresultapr&ECD=rsirslt&LCD=&RTMCD=6,00A9E8,FFFFFF,
+
+== shapes.txt (45514行)
+shape_id,shape_pt_lat,shape_pt_lon,shape_pt_sequence,shape_dist_traveled
+00106-1,35.666935,139.758525,1,
+00106-1,35.667146,139.758547,2,
+00106-1,35.667353,139.758516,3,
+
+== stop_times.txt (1019153行)
+trip_id,arrival_time,departure_time,stop_id,stop_sequence,stop_headsign,pickup_type,drop_off_type,shape_dist_traveled,timepoint
+00106-1-01-105-0914,09:14:00,09:14:00,0737-01,1,豊洲市場,,,,1
+00106-1-01-105-0914,09:15:00,09:15:00,1239-01,2,豊洲市場,,,,1
+00106-1-01-105-0914,09:17:00,09:17:00,2024-01,3,豊洲市場,,,,1
+
+== stops.txt (5365行)
+stop_id,stop_code,stop_name,stop_desc,stop_lat,stop_lon,zone_id,stop_url,location_type,parent_station,stop_timezone,wheelchair_boarding,platform_code,stop_access
+0001,,愛育クリニック前,,35.653697,139.726017,,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=1,1,,,,,
+0001-01,,愛育クリニック前,,35.653697,139.726017,0001-01,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=1,0,0001,,,,1
+0001-02,,愛育クリニック前,,35.654095,139.726541,0001-02,https://tobus.jp/blsys/navi?LCD=&VCD=cresultrsi&ECD=aprslt&slst=1,0,0001,,,,1
+
+== translations.txt (12240行)
+table_name,field_name,language,translation,record_id,record_sub_id,field_value
+stops,stop_name,ja,愛育クリニック前,0001-01,,
+stops,stop_name,ja-Hrkt,あいいくくりにっくまえ,0001-01,,
+stops,stop_name,en,Aiiku Clinic,0001-01,,
+
+== trips.txt (53598行)
+route_id,service_id,trip_id,trip_headsign,trip_short_name,direction_id,block_id,shape_id,wheelchair_accessible,bikes_allowed,jp_trip_desc,jp_trip_desc_symbol,jp_office_id
+003,01-105,00106-1-01-105-0914,豊洲市場,,1,,00106-1,1,0,,,01
+003,01-105,00106-1-01-105-0932,豊洲市場,,1,,00106-1,1,0,,,01
+003,01-105,00106-1-01-105-0950,豊洲市場,,1,,00106-1,1,0,,,01
