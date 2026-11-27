@@ -100,6 +100,8 @@ button.chip.bf[aria-pressed="true"]{background:var(--sc,var(--accent));border-co
 .board .top{display:flex;align-items:center;gap:8px}
 .board .top .stoplabel{margin-right:auto;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .swatches{display:flex;flex-wrap:wrap;gap:6px}
+.bwalk{font-size:.85rem;display:flex;align-items:center;gap:6px}
+.bwalk input{width:4.2em;font:inherit;font-family:var(--font-num);padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);text-align:right}
 .colbtn{display:inline-flex;align-items:center;gap:5px}
 .dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--sc)}
 .sw{width:28px;height:28px;border-radius:50%;border:2px solid var(--surface);background:var(--sc);box-shadow:0 0 0 1px var(--line);padding:0}
@@ -289,7 +291,7 @@ function renderHere(){
   const saved=cfg.mode==="saved";
   document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode===cfg.mode));
   $("radius-wrap").hidden=saved;$("saved-box").hidden=!saved;$("pick-here").hidden=saved;if(saved)$("here-search").hidden=true;
-  $("use-gps").textContent=saved?"現在地から徒歩時間を出す":"現在地を使う";
+  $("use-gps").hidden=saved;
   $("board-count").textContent=cfg.boards.length?`(${cfg.boards.length})`:"";
   const bf=$("bfilter");bf.textContent="";
   if(saved&&!cfg.boards.some(b=>b.id===cfg.bfilter))cfg.bfilter="all";
@@ -298,7 +300,7 @@ function renderHere(){
       b.onclick=()=>{cfg.bfilter=v;save();showAll=false;renderHere();render();};bf.appendChild(b);};
     mk("all","すべてのバス停");cfg.boards.forEach(x=>mk(x.id,x.name,"sc-"+colorOf(x.id)));
   }
-  if(saved){renderBoards();st.innerHTML=cfg.here&&cfg.useGps?"<b>現在地</b>からの徒歩時間を表示中":"現在地を使うと、各バス停までの徒歩時間も出ます";return;}
+  if(saved){renderBoards();st.textContent="各バス停の「徒歩」に分数を入れると、歩いて間に合わない便はグレーになります";return;}
   if(!cfg.here){st.textContent="まだ場所が決まっていません";return;}
   st.innerHTML=`<b>${esc(cfg.here.name)}</b> の半径${cfg.radius}m`;
 }
@@ -335,7 +337,8 @@ function renderBoards(){
   const box=$("boards");box.textContent="";
   cfg.boards.forEach((b,i)=>{
     const w=document.createElement("div");w.className="board";
-    w.innerHTML=`<div class="top"><span class="stoplabel sc-${colorOf(b.id)}">${esc(b.name)}</span></div>`;
+    w.innerHTML=`<div class="top"><span class="stoplabel sc-${colorOf(b.id)}">${esc(b.name)}</span></div><label class="bwalk">徒歩 <input type="number" min="0" max="60" inputmode="numeric" placeholder="0" value="${+b.walk||""}" aria-label="${esc(b.name)}までの徒歩分数"> 分</label>`;
+    const wi=w.querySelector("input");wi.addEventListener("change",()=>{const v=Math.max(0,Math.min(60,parseInt(wi.value,10)||0));if(v)b.walk=v;else delete b.walk;wi.value=v||"";save();render();});
     const top=w.firstChild;
     if(i>0){const up=document.createElement("button");up.className="btn ghost small";up.textContent="↑";up.setAttribute("aria-label","上へ");
       up.onclick=()=>{cfg.boards.splice(i-1,0,cfg.boards.splice(i,1)[0]);save();renderHere();render();};top.appendChild(up);}
@@ -368,7 +371,7 @@ async function render(){
     $("only-dest").hidden=!cfg.dests.length;$("only-dest").setAttribute("aria-pressed",onlyDest);}
   if(!detail&&saved&&!cfg.boards.length){list.innerHTML=`<div class="empty">「＋ バス停名で追加」で、乗るバス停を登録してください</div>`;return;}
   if(!detail&&!saved&&!cfg.here){list.innerHTML=`<div class="empty">「現在地を使う」か「バス停名で選ぶ」で、いまいる場所を決めてください</div>`;return;}
-  const here=saved?(cfg.useGps?cfg.here:null):cfg.here;
+  const here=saved?null:cfg.here;
   // 近くの親バス停と、そののりばの距離
   const near=[];
   const boardIds=new Set(cfg.boards.filter(b=>cfg.bfilter==="all"||b.id===cfg.bfilter).map(b=>b.id));
@@ -385,7 +388,8 @@ async function render(){
   const out=[];
   for(const nb of near){
     const f=F[nb.pid];if(!f||!f.d[nb.pole])continue;
-    const walk=nb.dm===null?0:Math.ceil(nb.dm*1.25/80);
+    const bw=saved?(cfg.boards.find(b=>b.id===nb.pid)||{}).walk:null;
+    const walk=saved?(+bw||0):nb.dm===null?0:Math.ceil(nb.dm*1.25/80);
     for(const [t0,ri,hi,vi,pi] of f.d[nb.pole]){
       const sid=f.v[vi];const ts=[];
       if(svT.has(sid))ts.push(t0);
@@ -422,7 +426,7 @@ async function render(){
     if(detail&&Math.floor(d.t/60)!==lastH){lastH=Math.floor(d.t/60);const h=document.createElement("div");h.className="hour";h.textContent=`${lastH%24}時台`;list.appendChild(h);}
     const diff=d.t-n.min,margin=diff-d.walk,leave=d.t-d.walk;
     const row=document.createElement("div");row.className="dep"+(d.miss?" miss":"");
-    const wtxt=d.nb.dm===null?"":d.miss?`徒歩約${d.walk}分（${Math.round(d.nb.dm)}m）・間に合わない`:(margin<=0?`徒歩約${d.walk}分・今すぐ出発`:`徒歩約${d.walk}分・${hm(leave)}までに出発`);
+    const wtxt=d.nb.dm===null&&!d.walk?"":d.miss?`徒歩${d.nb.dm===null?"":"約"}${d.walk}分${d.nb.dm===null?"":`（${Math.round(d.nb.dm)}m）`}・間に合わない`:(margin<=0?`徒歩${d.nb.dm===null?"":"約"}${d.walk}分・今すぐ出発`:`徒歩${d.nb.dm===null?"":"約"}${d.walk}分・${hm(leave)}までに出発`);
     row.innerHTML=`<div class="t">${hm(d.t)}</div>
       <div class="st">${detail?"":`<button class="stoplabel sc-${colorOf(d.nb.pid)}" data-stop="${d.nb.pid}">${esc(d.nb.name)}</button>`}${d.nb.pole?`<span class="pole">${esc(+d.nb.pole||d.nb.pole)}番のりば</span>`:""}</div>
       <div class="r"><b>${esc(d.route)}</b>${esc(d.head)}行</div>
@@ -434,12 +438,12 @@ async function render(){
   if(!detail&&out.length>25){const b=document.createElement("button");b.className="more";b.textContent=showAll?"閉じる":`このあと全${out.length}本を見る`;b.onclick=()=>{showAll=!showAll;render();};list.appendChild(b);}
 }
 
-function gps(){
+function gps(cb){
   const st=$("here-status");
   if(!navigator.geolocation){st.textContent="この端末では現在地が使えません。バス停名で選んでください";return;}
   st.textContent="現在地を調べています…";
   navigator.geolocation.getCurrentPosition(p=>{
-    cfg.here={name:"現在地",lat:p.coords.latitude,lon:p.coords.longitude};cfg.useGps=true;save();renderHere();render();
+    cfg.here={name:"現在地",lat:p.coords.latitude,lon:p.coords.longitude};cfg.useGps=true;save();renderHere();render();if(typeof cb==="function")cb();
   },e=>{st.textContent=e.code===1?"位置情報が許可されていません。ブラウザの設定で許可するか、バス停名で選んでください":"現在地が取れませんでした。もう一度押すか、バス停名で選んでください";},{enableHighAccuracy:true,timeout:15000,maximumAge:60000});
 }
 
@@ -458,11 +462,11 @@ async function init(){
     state.tabs.splice(state.cur,1);state.cur=Math.max(0,state.cur-1);save();showAll=false;switchTab();};
   $("radius").value=String(cfg.radius);
   $("radius").onchange=()=>{cfg.radius=+$("radius").value;save();renderHere();render();};
-  $("use-gps").onclick=gps;
+  $("use-gps").onclick=()=>gps();
   document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{cfg.mode=b.dataset.mode;save();showAll=false;renderHere();render();});
   $("add-board").onclick=()=>{const s=$("board-search");s.hidden=!s.hidden;if(!s.hidden){$("board-results").textContent="";$("board-q").hidden=false;$("board-q").focus();}};
-  $("add-board-near").onclick=()=>{
-    if(!cfg.here){$("here-status").textContent="先に「現在地から徒歩時間を出す」を押してください";return;}
+  $("add-board-near").onclick=()=>gps(showNear);
+  const showNear=()=>{
     const box=$("board-results");box.textContent="";$("board-search").hidden=false;$("board-q").hidden=true;
     const list=STOPS.map(s=>[dist(cfg.here.lat,cfg.here.lon,s[3]/1e5,s[4]/1e5),s]).filter(x=>x[0]<=800).sort((a,b)=>a[0]-b[0]).slice(0,12);
     if(!list.length)box.innerHTML=`<div class="empty">近く(800m以内)に都営バスのバス停がありません</div>`;
@@ -483,13 +487,13 @@ async function init(){
   bindSearch($("here-q"),$("here-results"),s=>{cfg.here={name:s[1],lat:s[3]/1e5,lon:s[4]/1e5};cfg.useGps=false;save();$("here-search").hidden=true;renderHere();render();});
   bindSearch($("board-q"),$("board-results"),addBoard);
   bindSearch($("dest-q"),$("dest-results"),s=>{addDest(s[1],s[3]/1e5,s[4]/1e5,s[1]+" の近く");$("dest-search").hidden=true;});
-  if(cfg.useGps)gps();
+  if(cfg.useGps&&cfg.mode!=="saved")gps();
   render();
 }
 function alertBox(msg){$("here-status").textContent=msg;}
 init();
 setInterval(render,30000);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden){if(cfg.useGps)gps();else render();}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){if(cfg.useGps&&cfg.mode!=="saved")gps();else render();}});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 </body>

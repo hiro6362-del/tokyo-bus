@@ -1,0 +1,39 @@
+name: リアルタイム情報の取得テスト
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/realtime-test.yml"]
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 各URLを試す
+        env:
+          ODPT_KEY: ${{ secrets.ODPT_KEY }}
+        run: |
+          mkdir -p data
+          out=data/realtime-test.txt
+          echo "実行: $(date -u +%FT%TZ)" > $out
+          try() {  # $1=ラベル $2=URL(キーなしで表示) $3=実際のURL
+            code=$(curl -sS -o body.bin -D head.txt -w '%{http_code} %{size_download} %{content_type}' -H 'Origin: https://hiro6362-del.github.io' "$3" || echo "ERR")
+            cors=$(grep -i '^access-control-allow-origin' head.txt | tr -d '\r' || true)
+            echo "== $1" >> $out
+            echo "URL: $2" >> $out
+            echo "結果: $code" >> $out
+            echo "CORS: ${cors:-なし}" >> $out
+            head -c 300 body.bin | tr -c '[:print:]\n' '.' >> $out; echo >> $out
+          }
+          K="acl:consumerKey=${ODPT_KEY}"
+          try "public GTFS-RT VehiclePosition" "https://api-public.odpt.org/api/v4/gtfs/realtime/ToeiBus" "https://api-public.odpt.org/api/v4/gtfs/realtime/ToeiBus"
+          try "key GTFS-RT VehiclePosition" "https://api.odpt.org/api/v4/gtfs/realtime/ToeiBus?KEY" "https://api.odpt.org/api/v4/gtfs/realtime/ToeiBus?$K"
+          try "public odpt:Bus" "https://api-public.odpt.org/api/v4/odpt:Bus?odpt:operator=odpt.Operator:Toei" "https://api-public.odpt.org/api/v4/odpt:Bus?odpt:operator=odpt.Operator:Toei"
+          try "key odpt:Bus" "https://api.odpt.org/api/v4/odpt:Bus?odpt:operator=odpt.Operator:Toei&KEY" "https://api.odpt.org/api/v4/odpt:Bus?odpt:operator=odpt.Operator:Toei&$K"
+          try "key GTFS-RT TripUpdate" "https://api.odpt.org/api/v4/gtfs/realtime/toei_odpt_train_trip_update?KEY" "https://api.odpt.org/api/v4/gtfs/realtime/ToeiBus_trip_update?$K"
+          sed -i "s/${ODPT_KEY}/***/g" $out
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git add $out && git commit -m "リアルタイム取得テストの結果" && git pull --rebase && git push
