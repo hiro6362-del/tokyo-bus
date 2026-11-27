@@ -78,6 +78,13 @@ button.chip[aria-pressed="true"]{background:var(--dest);border-color:var(--dest)
 .walk.late{color:var(--muted)}
 .dep.miss{opacity:.45}
 .dep.miss .stoplabel{background:var(--muted)}
+.tabwrap{display:flex;flex-direction:column;gap:4px;margin-top:-6px}
+.tabbar{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;border-bottom:2px solid var(--line);padding-bottom:0}
+.tab{flex:0 0 auto;border:0;background:none;color:var(--muted);font-weight:700;padding:8px 14px;border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+.tab.add{color:var(--accent);font-size:1.1rem;padding:6px 12px}
+.tabtools{display:flex;gap:14px;justify-content:flex-end}
+.linkbtn{border:0;background:none;color:var(--muted);font-size:.78rem;padding:2px 0;text-decoration:underline}
 button.chip.mode[aria-pressed="true"]{background:var(--accent);border-color:var(--accent)}
 button.chip.bf{border-color:var(--sc,var(--line))}
 button.chip.bf[aria-pressed="true"]{background:var(--sc,var(--accent));border-color:var(--sc,var(--accent))}
@@ -104,6 +111,10 @@ select{font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:6
 </head>
 <body>
 <div class="wrap">
+<div class="tabwrap">
+  <div class="tabbar" id="tabbar" role="tablist" aria-label="条件のタブ"></div>
+  <div class="tabtools"><button class="linkbtn" id="tab-ren">タブ名を変更</button><button class="linkbtn" id="tab-del">このタブを削除</button></div>
+</div>
 <header>
   <div>
     <h1>帰りの都営バス</h1>
@@ -175,10 +186,36 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 const pad=x=>String(x).padStart(2,"0");
 const hm=m=>`${pad(Math.floor(m/60)%24)}:${pad(m%60)}`;
 const LS="tokyo-bus";
-let cfg={dests:[],radius:400,filter:"all",here:null,useGps:false,mode:"gps",boards:[],bfilter:"all"};
+// 設定はタブごと。現在地(here/useGps)だけは全タブ共通
+const TAB_DEFAULT=()=>({name:"",dests:[],radius:400,filter:"all",mode:"gps",boards:[],bfilter:"all"});
+const GLOBAL_KEYS=new Set(["here","useGps"]);
+let state={tabs:[],cur:0,here:null,useGps:false};
 const COLORS=[["green","緑"],["blue","青"],["teal","水色"],["purple","紫"],["pink","ピンク"],["red","赤"],["orange","オレンジ"],["brown","茶"]];
-try{Object.assign(cfg,JSON.parse(localStorage.getItem(LS)||"{}"));}catch(e){}
-const save=()=>{try{localStorage.setItem(LS,JSON.stringify(cfg))}catch(e){}};
+try{const o=JSON.parse(localStorage.getItem(LS)||"{}");
+  if(Array.isArray(o.tabs))Object.assign(state,o);
+  else{const t=Object.assign(TAB_DEFAULT(),o,{name:"帰り"});state.here=o.here||null;state.useGps=!!o.useGps;delete t.here;delete t.useGps;state.tabs=[t];}
+}catch(e){}
+if(!state.tabs.length)state.tabs=[Object.assign(TAB_DEFAULT(),{name:"帰り"})];
+state.tabs=state.tabs.map(t=>Object.assign(TAB_DEFAULT(),t));
+if(!(state.cur>=0&&state.cur<state.tabs.length))state.cur=0;
+const cfg=new Proxy({},{
+  get:(_,k)=>GLOBAL_KEYS.has(k)?state[k]:state.tabs[state.cur][k],
+  set:(_,k,v)=>{if(GLOBAL_KEYS.has(k))state[k]=v;else state.tabs[state.cur][k]=v;return true;}
+});
+const save=()=>{try{localStorage.setItem(LS,JSON.stringify(state))}catch(e){}};
+function renderTabs(){
+  const bar=$("tabbar");bar.textContent="";
+  state.tabs.forEach((t,i)=>{const b=document.createElement("button");b.className="tab";b.setAttribute("role","tab");b.setAttribute("aria-selected",i===state.cur);b.textContent=t.name||`タブ${i+1}`;
+    b.onclick=()=>{if(i===state.cur)return;state.cur=i;save();showAll=false;switchTab();};bar.appendChild(b);});
+  if(state.tabs.length<5){const a=document.createElement("button");a.className="tab add";a.textContent="＋";a.setAttribute("aria-label","タブを追加");
+    a.onclick=()=>{const v=prompt("新しいタブの名前（例: 出かける）",`タブ${state.tabs.length+1}`);if(v===null)return;
+      state.tabs.push(Object.assign(TAB_DEFAULT(),{name:(v.trim()||`タブ${state.tabs.length+1}`).slice(0,10)}));state.cur=state.tabs.length-1;save();showAll=false;switchTab();};bar.appendChild(a);}
+  $("tab-del").hidden=state.tabs.length<2;
+}
+function switchTab(){
+  ["here-search","dest-search","board-search"].forEach(id=>$(id).hidden=true);
+  renderTabs();$("radius").value=String(cfg.radius);renderDests();renderHere();render();
+}
 
 let STOPS=null,POLES=null,SERV=null;const cache={};
 let showAll=false;
@@ -386,6 +423,10 @@ function gps(){
 }
 
 async function init(){
+  renderTabs();
+  $("tab-ren").onclick=()=>{const t=state.tabs[state.cur];const v=prompt("タブの名前",t.name);if(v&&v.trim()){t.name=v.trim().slice(0,10);save();renderTabs();}};
+  $("tab-del").onclick=()=>{if(state.tabs.length<2)return;const t=state.tabs[state.cur];if(!confirm(`「${t.name}」タブを削除しますか？`))return;
+    state.tabs.splice(state.cur,1);state.cur=Math.max(0,state.cur-1);save();showAll=false;switchTab();};
   $("radius").value=String(cfg.radius);
   $("radius").onchange=()=>{cfg.radius=+$("radius").value;save();renderHere();render();};
   $("use-gps").onclick=gps;
