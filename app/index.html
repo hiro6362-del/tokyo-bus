@@ -398,7 +398,7 @@ async function loadRT(){
 function rtOf(d){
   if(!RT||!d.trip)return null;const v=RT.get(d.trip);if(!v)return null;
   const tsMin=((v.ts+9*3600)%86400)/60;
-  const late=sched=>{let x=tsMin-sched;if(x<-720)x+=1440;if(x>720)x-=1440;return Math.max(0,Math.round(x));};
+  const late=sched=>{if(!v.ts)return null;let x=tsMin-sched;if(x<-720)x+=1440;if(x>720)x-=1440;return Math.max(0,Math.round(x));};
   const self=STOP_IX[d.nb.pid];
   if(v.x===self)return {away:0,stopped:v.status===1,delay:late(d.t%1440)};
   if(d.up)for(let j=0;j<d.up.length;j+=2)if(d.up[j]===v.x)return {away:j/2+1,delay:late((d.t-d.up[j+1]+1440)%1440)};
