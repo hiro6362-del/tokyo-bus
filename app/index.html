@@ -79,6 +79,8 @@ button.chip[aria-pressed="true"]{background:var(--dest);border-color:var(--dest)
 .dep.miss{opacity:.45}
 .dep.miss .stoplabel{background:var(--muted)}
 button.chip.mode[aria-pressed="true"]{background:var(--accent);border-color:var(--accent)}
+button.chip.bf{border-color:var(--sc,var(--line))}
+button.chip.bf[aria-pressed="true"]{background:var(--sc,var(--accent));border-color:var(--sc,var(--accent))}
 .boards{display:flex;flex-direction:column;gap:8px}
 .board{display:flex;flex-direction:column;gap:6px;padding-bottom:8px;border-bottom:1px solid var(--line)}
 .board .top{display:flex;align-items:center;gap:8px}
@@ -149,6 +151,7 @@ select{font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:6
   </div>
 </section>
 
+<div class="row" id="bfilter" aria-label="乗るバス停で絞り込み"></div>
 <div class="row" id="filter" aria-label="行き先で絞り込み"></div>
 <div class="list" id="list"><div class="empty">場所を決めると、ここにバスが出ます</div></div>
 
@@ -170,7 +173,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 const pad=x=>String(x).padStart(2,"0");
 const hm=m=>`${pad(Math.floor(m/60)%24)}:${pad(m%60)}`;
 const LS="tokyo-bus";
-let cfg={dests:[],radius:400,filter:"all",here:null,useGps:false,mode:"gps",boards:[]};
+let cfg={dests:[],radius:400,filter:"all",here:null,useGps:false,mode:"gps",boards:[],bfilter:"all"};
 const COLORS=[["green","緑"],["blue","青"],["teal","水色"],["purple","紫"],["pink","ピンク"],["red","赤"],["orange","オレンジ"],["brown","茶"]];
 try{Object.assign(cfg,JSON.parse(localStorage.getItem(LS)||"{}"));}catch(e){}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(cfg))}catch(e){}};
@@ -235,6 +238,13 @@ function renderHere(){
   $("radius-wrap").hidden=saved;$("saved-box").hidden=!saved;$("pick-here").hidden=saved;if(saved)$("here-search").hidden=true;
   $("use-gps").textContent=saved?"現在地から徒歩時間を出す":"現在地を使う";
   $("board-count").textContent=cfg.boards.length?`(${cfg.boards.length})`:"";
+  const bf=$("bfilter");bf.textContent="";
+  if(saved&&!cfg.boards.some(b=>b.id===cfg.bfilter))cfg.bfilter="all";
+  if(saved&&cfg.boards.length>1){
+    const mk=(v,l,cls)=>{const b=document.createElement("button");b.className="chip bf"+(cls?" "+cls:"");b.textContent=l;b.setAttribute("aria-pressed",cfg.bfilter===v);
+      b.onclick=()=>{cfg.bfilter=v;save();showAll=false;renderHere();render();};bf.appendChild(b);};
+    mk("all","すべてのバス停");cfg.boards.forEach(x=>mk(x.id,x.name,"sc-"+colorOf(x.id)));
+  }
   if(saved){renderBoards();st.innerHTML=cfg.here&&cfg.useGps?"<b>現在地</b>からの徒歩時間を表示中":"現在地を使うと、各バス停までの徒歩時間も出ます";return;}
   if(!cfg.here){st.textContent="まだ場所が決まっていません";return;}
   st.innerHTML=`<b>${esc(cfg.here.name)}</b> の半径${cfg.radius}m`;
@@ -278,7 +288,7 @@ function renderBoards(){
     del.onclick=()=>{cfg.boards.splice(i,1);save();renderHere();render();};top.appendChild(del);
     const sw=document.createElement("div");sw.className="swatches";sw.setAttribute("role","radiogroup");sw.setAttribute("aria-label",b.name+"の色");
     for(const [k,l] of COLORS){const c=document.createElement("button");c.type="button";c.className="sw sc-"+k;c.setAttribute("role","radio");c.title=l;c.setAttribute("aria-label",l);
-      c.setAttribute("aria-checked",colorOf(b.id)===k);c.onclick=()=>{b.color=k;save();renderBoards();render();};sw.appendChild(c);}
+      c.setAttribute("aria-checked",colorOf(b.id)===k);c.onclick=()=>{b.color=k;save();renderHere();render();};sw.appendChild(c);}
     w.appendChild(sw);box.appendChild(w);
   });
   if(!cfg.boards.length)box.innerHTML=`<div class="status">よく乗るバス停を最大5か所まで登録できます。登録したバス停だけが一覧に出ます</div>`;
@@ -300,7 +310,7 @@ async function render(){
   const here=saved?(cfg.useGps?cfg.here:null):cfg.here;
   // 近くの親バス停と、そののりばの距離
   const near=[];
-  const boardIds=new Set(cfg.boards.map(b=>b.id));
+  const boardIds=new Set(cfg.boards.filter(b=>cfg.bfilter==="all"||b.id===cfg.bfilter).map(b=>b.id));
   for(const p of POLES){const s=STOPS[p[0]];
     const dm=here?dist(here.lat,here.lon,p[2]/1e5,p[3]/1e5):null;
     if(saved?boardIds.has(s[0]):dm<=cfg.radius)near.push({pid:s[0],name:s[1],pole:p[1],dm});}
