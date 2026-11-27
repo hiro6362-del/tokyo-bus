@@ -52,6 +52,7 @@ button.chip[aria-pressed="true"]{background:var(--dest);border-color:var(--dest)
 .results:empty{display:none}
 .results button{background:var(--surface);border:0;border-bottom:1px solid var(--line);color:var(--fg);text-align:left;padding:9px 12px}
 .results button:last-child{border-bottom:0}
+.results button:disabled{color:var(--muted);cursor:default}
 .results button small{color:var(--muted);margin-left:6px}
 .dests{display:flex;flex-direction:column;gap:6px}
 .destrow{display:flex;align-items:center;gap:8px}
@@ -77,6 +78,18 @@ button.chip[aria-pressed="true"]{background:var(--dest);border-color:var(--dest)
 .walk.late{color:var(--muted)}
 .dep.miss{opacity:.45}
 .dep.miss .stoplabel{background:var(--muted)}
+button.chip.mode[aria-pressed="true"]{background:var(--accent);border-color:var(--accent)}
+.boards{display:flex;flex-direction:column;gap:8px}
+.board{display:flex;flex-direction:column;gap:6px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.board .top{display:flex;align-items:center;gap:8px}
+.board .top .stoplabel{margin-right:auto;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.swatches{display:flex;flex-wrap:wrap;gap:6px}
+.sw{width:28px;height:28px;border-radius:50%;border:2px solid var(--surface);background:var(--sc);box-shadow:0 0 0 1px var(--line);padding:0}
+.sw[aria-checked="true"]{box-shadow:0 0 0 2px var(--fg)}
+.stoplabel{background:var(--sc,var(--accent))}
+.sc-green{--sc:#0a7a4f}.sc-blue{--sc:#1d5fae}.sc-teal{--sc:#0b7285}.sc-purple{--sc:#6b3fa0}.sc-pink{--sc:#b8336a}.sc-red{--sc:#c0392b}.sc-orange{--sc:#b4540a}.sc-brown{--sc:#7a5230}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .sc-green{--sc:#3fc48a}:root:not([data-theme="light"]) .sc-blue{--sc:#8db8f0}:root:not([data-theme="light"]) .sc-teal{--sc:#5fd0e0}:root:not([data-theme="light"]) .sc-purple{--sc:#c3a2f0}:root:not([data-theme="light"]) .sc-pink{--sc:#f39ac0}:root:not([data-theme="light"]) .sc-red{--sc:#f08a80}:root:not([data-theme="light"]) .sc-orange{--sc:#f0a35c}:root:not([data-theme="light"]) .sc-brown{--sc:#d4a87a}}
+:root[data-theme="dark"] .sc-green{--sc:#3fc48a}:root[data-theme="dark"] .sc-blue{--sc:#8db8f0}:root[data-theme="dark"] .sc-teal{--sc:#5fd0e0}:root[data-theme="dark"] .sc-purple{--sc:#c3a2f0}:root[data-theme="dark"] .sc-pink{--sc:#f39ac0}:root[data-theme="dark"] .sc-red{--sc:#f08a80}:root[data-theme="dark"] .sc-orange{--sc:#f0a35c}:root[data-theme="dark"] .sc-brown{--sc:#d4a87a}
 .empty{padding:14px;color:var(--muted);font-size:.9rem}
 .more{display:block;width:100%;font-size:.85rem;background:none;border:0;border-top:1px solid var(--line);color:var(--accent);padding:10px}
 .note{font-size:.78rem;color:var(--muted);line-height:1.7}
@@ -96,7 +109,22 @@ select{font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:6
 </header>
 
 <section class="panel" aria-labelledby="h-here">
-  <h2 id="h-here">いまいる場所 <small id="radius-wrap">半径 <select id="radius" aria-label="探す範囲"><option value="200">200m</option><option value="400" selected>400m</option><option value="600">600m</option><option value="800">800m</option></select></small></h2>
+  <h2 id="h-here">乗る場所 <small id="radius-wrap">半径 <select id="radius" aria-label="探す範囲"><option value="200">200m</option><option value="400" selected>400m</option><option value="600">600m</option><option value="800">800m</option></select></small></h2>
+  <div class="row" role="group" aria-label="乗る場所の決め方">
+    <button class="chip mode" data-mode="gps" aria-pressed="true">現在地のまわり</button>
+    <button class="chip mode" data-mode="saved" aria-pressed="false">登録したバス停 <span id="board-count"></span></button>
+  </div>
+  <div class="boards" id="saved-box" hidden>
+    <div class="dests" id="boards"></div>
+    <div class="row" id="board-add-row">
+      <button class="btn ghost small" id="add-board">＋ バス停名で追加</button>
+      <button class="btn ghost small" id="add-board-near">＋ 近くのバス停から追加</button>
+    </div>
+    <div class="search" id="board-search" hidden>
+      <input type="search" id="board-q" placeholder="乗るバス停名（ひらがなでもOK）" autocomplete="off">
+      <div class="results" id="board-results"></div>
+    </div>
+  </div>
   <div class="status" id="here-status">まだ場所が決まっていません</div>
   <div class="row">
     <button class="btn" id="use-gps">現在地を使う</button>
@@ -129,6 +157,7 @@ select{font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:6
     <li>時刻は東京都交通局の時刻表（公共交通オープンデータセンター提供のデータ、<span id="feedver"></span>）です。遅れは反映していません。</li>
     <li>徒歩時間は直線距離から目安で出しています（分速80m、道の回り道ぶんを少し足しています）。</li>
     <li>帰れる場所は、登録したバス停から半径400m以内のバス停に止まる便を表示します。到着時刻は目安です。</li>
+    <li>「登録したバス停」では、現在地を使うと徒歩時間も出ます（使わないときは徒歩時間なしで表示）。</li>
     <li>設定はこのスマホにだけ保存されます。</li>
   </ul>
 </div>
@@ -141,7 +170,8 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 const pad=x=>String(x).padStart(2,"0");
 const hm=m=>`${pad(Math.floor(m/60)%24)}:${pad(m%60)}`;
 const LS="tokyo-bus";
-let cfg={dests:[],radius:400,filter:"all",here:null,useGps:false};
+let cfg={dests:[],radius:400,filter:"all",here:null,useGps:false,mode:"gps",boards:[]};
+const COLORS=[["green","緑"],["blue","青"],["teal","水色"],["purple","紫"],["pink","ピンク"],["red","赤"],["orange","オレンジ"],["brown","茶"]];
 try{Object.assign(cfg,JSON.parse(localStorage.getItem(LS)||"{}"));}catch(e){}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(cfg))}catch(e){}};
 
@@ -200,6 +230,12 @@ function bindSearch(inp,box,onPick){
 
 function renderHere(){
   const st=$("here-status");
+  const saved=cfg.mode==="saved";
+  document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode===cfg.mode));
+  $("radius-wrap").hidden=saved;$("saved-box").hidden=!saved;$("pick-here").hidden=saved;if(saved)$("here-search").hidden=true;
+  $("use-gps").textContent=saved?"現在地から徒歩時間を出す":"現在地を使う";
+  $("board-count").textContent=cfg.boards.length?`(${cfg.boards.length})`:"";
+  if(saved){renderBoards();st.innerHTML=cfg.here&&cfg.useGps?"<b>現在地</b>からの徒歩時間を表示中":"現在地を使うと、各バス停までの徒歩時間も出ます";return;}
   if(!cfg.here){st.textContent="まだ場所が決まっていません";return;}
   st.innerHTML=`<b>${esc(cfg.here.name)}</b> の半径${cfg.radius}m`;
 }
@@ -229,16 +265,45 @@ function addDest(name,lat,lon,from){
   cfg.dests.push({name:name.slice(0,20),lat,lon,from});save();renderDests();render();
 }
 
+const colorOf=pid=>{const b=cfg.boards.find(x=>x.id===pid);return b&&COLORS.some(c=>c[0]===b.color)?b.color:"green";};
+function renderBoards(){
+  const box=$("boards");box.textContent="";
+  cfg.boards.forEach((b,i)=>{
+    const w=document.createElement("div");w.className="board";
+    w.innerHTML=`<div class="top"><span class="stoplabel sc-${colorOf(b.id)}">${esc(b.name)}</span></div>`;
+    const top=w.firstChild;
+    if(i>0){const up=document.createElement("button");up.className="btn ghost small";up.textContent="↑";up.setAttribute("aria-label","上へ");
+      up.onclick=()=>{cfg.boards.splice(i-1,0,cfg.boards.splice(i,1)[0]);save();renderHere();render();};top.appendChild(up);}
+    const del=document.createElement("button");del.className="btn ghost small";del.textContent="削除";
+    del.onclick=()=>{cfg.boards.splice(i,1);save();renderHere();render();};top.appendChild(del);
+    const sw=document.createElement("div");sw.className="swatches";sw.setAttribute("role","radiogroup");sw.setAttribute("aria-label",b.name+"の色");
+    for(const [k,l] of COLORS){const c=document.createElement("button");c.type="button";c.className="sw sc-"+k;c.setAttribute("role","radio");c.title=l;c.setAttribute("aria-label",l);
+      c.setAttribute("aria-checked",colorOf(b.id)===k);c.onclick=()=>{b.color=k;save();renderBoards();render();};sw.appendChild(c);}
+    w.appendChild(sw);box.appendChild(w);
+  });
+  if(!cfg.boards.length)box.innerHTML=`<div class="status">よく乗るバス停を最大5か所まで登録できます。登録したバス停だけが一覧に出ます</div>`;
+  $("board-add-row").hidden=cfg.boards.length>=5;if(cfg.boards.length>=5)$("board-search").hidden=true;
+}
+function addBoard(s){
+  if(cfg.boards.length>=5||cfg.boards.some(b=>b.id===s[0]))return;
+  const used=new Set(cfg.boards.map(b=>b.color));const free=COLORS.find(c=>!used.has(c[0]));
+  cfg.boards.push({id:s[0],name:s[1],color:free?free[0]:"green"});save();$("board-search").hidden=true;$("board-q").value="";$("board-results").textContent="";renderHere();render();
+}
 async function render(){
   const n=nowJST();const today=ymd(n.y,n.mo,n.d),yest=ymd(n.y,n.mo,n.d-1);
   $("clock").firstChild.nodeValue=hm(n.min);$("today").textContent=today.label;
   const list=$("list");
   if(!STOPS)return;
-  if(!cfg.here){list.innerHTML=`<div class="empty">「現在地を使う」か「バス停名で選ぶ」で、いまいる場所を決めてください</div>`;return;}
-  const {lat,lon}=cfg.here;
+  const saved=cfg.mode==="saved";
+  if(saved&&!cfg.boards.length){list.innerHTML=`<div class="empty">「＋ バス停名で追加」で、乗るバス停を登録してください</div>`;return;}
+  if(!saved&&!cfg.here){list.innerHTML=`<div class="empty">「現在地を使う」か「バス停名で選ぶ」で、いまいる場所を決めてください</div>`;return;}
+  const here=saved?(cfg.useGps?cfg.here:null):cfg.here;
   // 近くの親バス停と、そののりばの距離
   const near=[];
-  for(const p of POLES){const s=STOPS[p[0]];const dm=dist(lat,lon,p[2]/1e5,p[3]/1e5);if(dm<=cfg.radius)near.push({pid:s[0],name:s[1],pole:p[1],dm});}
+  const boardIds=new Set(cfg.boards.map(b=>b.id));
+  for(const p of POLES){const s=STOPS[p[0]];
+    const dm=here?dist(here.lat,here.lon,p[2]/1e5,p[3]/1e5):null;
+    if(saved?boardIds.has(s[0]):dm<=cfg.radius)near.push({pid:s[0],name:s[1],pole:p[1],dm});}
   if(!near.length){list.innerHTML=`<div class="empty">半径${cfg.radius}m以内に都営バスのバス停がありません。範囲を広げてみてください</div>`;return;}
   // 帰れる場所ごとの到着候補バス停(番号)
   const destSets=cfg.dests.map(d=>{const m=new Map();STOPS.forEach((x,i)=>{const dm=dist(d.lat,d.lon,x[3]/1e5,x[4]/1e5);if(dm<=400)m.set(i,dm);});return m;});
@@ -249,7 +314,7 @@ async function render(){
   const out=[];
   for(const nb of near){
     const f=F[nb.pid];if(!f||!f.d[nb.pole])continue;
-    const walk=Math.ceil(nb.dm*1.25/80);
+    const walk=nb.dm===null?0:Math.ceil(nb.dm*1.25/80);
     for(const [t0,ri,hi,vi,pi] of f.d[nb.pole]){
       const sid=f.v[vi];const ts=[];
       if(svT.has(sid))ts.push(t0);
@@ -283,12 +348,12 @@ async function render(){
   for(const d of out.slice(0,limit)){
     const diff=d.t-n.min,margin=diff-d.walk,leave=d.t-d.walk;
     const row=document.createElement("div");row.className="dep"+(d.miss?" miss":"");
-    const wtxt=d.miss?`徒歩約${d.walk}分（${Math.round(d.nb.dm)}m）・間に合わない`:(margin<=0?`徒歩約${d.walk}分・今すぐ出発`:`徒歩約${d.walk}分・${hm(leave)}までに出発`);
+    const wtxt=d.nb.dm===null?"":d.miss?`徒歩約${d.walk}分（${Math.round(d.nb.dm)}m）・間に合わない`:(margin<=0?`徒歩約${d.walk}分・今すぐ出発`:`徒歩約${d.walk}分・${hm(leave)}までに出発`);
     row.innerHTML=`<div class="t">${hm(d.t)}</div>
-      <div class="st"><span class="stoplabel">${esc(d.nb.name)}</span>${d.nb.pole?`<span class="pole">${esc(+d.nb.pole||d.nb.pole)}番のりば</span>`:""}</div>
+      <div class="st"><span class="stoplabel sc-${colorOf(d.nb.pid)}">${esc(d.nb.name)}</span>${d.nb.pole?`<span class="pole">${esc(+d.nb.pole||d.nb.pole)}番のりば</span>`:""}</div>
       <div class="r"><b>${esc(d.route)}</b>${esc(d.head)}行</div>
       ${d.hit?`<div class="to">→ ${esc(cfg.dests[d.hit.di].name)} <span>${d.hit.stop!==cfg.dests[d.hit.di].name?esc(d.hit.stop)+" ":""}<i>約${hm(d.hit.arr)}着</i></span></div>`:""}
-      <div class="walk${d.miss?" late":(margin<=3?" tight":"")}">${wtxt}</div>
+      ${wtxt?`<div class="walk${d.miss?" late":(margin<=3?" tight":"")}">${wtxt}</div>`:""}
       <div class="in${!d.miss&&diff<=10?" soon":""}">${diff===0?"まもなく":`あと${diff}分`}</div>`;
     list.appendChild(row);
   }
@@ -308,6 +373,15 @@ async function init(){
   $("radius").value=String(cfg.radius);
   $("radius").onchange=()=>{cfg.radius=+$("radius").value;save();renderHere();render();};
   $("use-gps").onclick=gps;
+  document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{cfg.mode=b.dataset.mode;save();showAll=false;renderHere();render();});
+  $("add-board").onclick=()=>{const s=$("board-search");s.hidden=!s.hidden;if(!s.hidden){$("board-results").textContent="";$("board-q").hidden=false;$("board-q").focus();}};
+  $("add-board-near").onclick=()=>{
+    if(!cfg.here){$("here-status").textContent="先に「現在地から徒歩時間を出す」を押してください";return;}
+    const box=$("board-results");box.textContent="";$("board-search").hidden=false;$("board-q").hidden=true;
+    const list=STOPS.map(s=>[dist(cfg.here.lat,cfg.here.lon,s[3]/1e5,s[4]/1e5),s]).filter(x=>x[0]<=800).sort((a,b)=>a[0]-b[0]).slice(0,12);
+    if(!list.length)box.innerHTML=`<div class="empty">近く(800m以内)に都営バスのバス停がありません</div>`;
+    for(const [dm,s] of list){const b=document.createElement("button");b.type="button";const done=cfg.boards.some(x=>x.id===s[0]);b.disabled=done;b.innerHTML=`${esc(s[1])}<small>約${Math.round(dm/10)*10}m${done?"・登録済み":""}</small>`;b.onclick=()=>addBoard(s);box.appendChild(b);}
+  };
   $("pick-here").onclick=()=>{const s=$("here-search");s.hidden=!s.hidden;if(!s.hidden)$("here-q").focus();};
   $("add-dest").onclick=()=>{const s=$("dest-search");s.hidden=!s.hidden;if(!s.hidden)$("dest-q").focus();};
   $("add-dest-here").onclick=()=>{
@@ -321,6 +395,7 @@ async function init(){
   STOP_IX=Object.fromEntries(STOPS.map((s,i)=>[s[0],i]));
   $("feedver").textContent=(SERV.v||"").slice(0,8).replace(/(\d{4})(\d\d)(\d\d)/,"$1年$2月$3日版");
   bindSearch($("here-q"),$("here-results"),s=>{cfg.here={name:s[1],lat:s[3]/1e5,lon:s[4]/1e5};cfg.useGps=false;save();$("here-search").hidden=true;renderHere();render();});
+  bindSearch($("board-q"),$("board-results"),addBoard);
   bindSearch($("dest-q"),$("dest-results"),s=>{addDest(s[1],s[3]/1e5,s[4]/1e5,s[1]+" の近く");$("dest-search").hidden=true;});
   if(cfg.useGps)gps();
   render();
