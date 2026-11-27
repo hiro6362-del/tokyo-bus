@@ -86,6 +86,8 @@ button.chip.bf[aria-pressed="true"]{background:var(--sc,var(--accent));border-co
 .board .top{display:flex;align-items:center;gap:8px}
 .board .top .stoplabel{margin-right:auto;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .swatches{display:flex;flex-wrap:wrap;gap:6px}
+.colbtn{display:inline-flex;align-items:center;gap:5px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--sc)}
 .sw{width:28px;height:28px;border-radius:50%;border:2px solid var(--surface);background:var(--sc);box-shadow:0 0 0 1px var(--line);padding:0}
 .sw[aria-checked="true"]{box-shadow:0 0 0 2px var(--fg)}
 .stoplabel{background:var(--sc,var(--accent))}
@@ -276,6 +278,7 @@ function addDest(name,lat,lon,from){
 }
 
 const colorOf=pid=>{const b=cfg.boards.find(x=>x.id===pid);return b&&COLORS.some(c=>c[0]===b.color)?b.color:"green";};
+let openColor=null;
 function renderBoards(){
   const box=$("boards");box.textContent="";
   cfg.boards.forEach((b,i)=>{
@@ -284,11 +287,14 @@ function renderBoards(){
     const top=w.firstChild;
     if(i>0){const up=document.createElement("button");up.className="btn ghost small";up.textContent="↑";up.setAttribute("aria-label","上へ");
       up.onclick=()=>{cfg.boards.splice(i-1,0,cfg.boards.splice(i,1)[0]);save();renderHere();render();};top.appendChild(up);}
+    const cb=document.createElement("button");cb.className="btn ghost small colbtn";cb.innerHTML=`<i class="dot sc-${colorOf(b.id)}"></i>色`;
+    cb.setAttribute("aria-expanded",openColor===b.id);
+    cb.onclick=()=>{openColor=openColor===b.id?null:b.id;renderBoards();};top.appendChild(cb);
     const del=document.createElement("button");del.className="btn ghost small";del.textContent="削除";
     del.onclick=()=>{cfg.boards.splice(i,1);save();renderHere();render();};top.appendChild(del);
-    const sw=document.createElement("div");sw.className="swatches";sw.setAttribute("role","radiogroup");sw.setAttribute("aria-label",b.name+"の色");
+    const sw=document.createElement("div");sw.className="swatches";sw.hidden=openColor!==b.id;sw.setAttribute("role","radiogroup");sw.setAttribute("aria-label",b.name+"の色");
     for(const [k,l] of COLORS){const c=document.createElement("button");c.type="button";c.className="sw sc-"+k;c.setAttribute("role","radio");c.title=l;c.setAttribute("aria-label",l);
-      c.setAttribute("aria-checked",colorOf(b.id)===k);c.onclick=()=>{b.color=k;save();renderHere();render();};sw.appendChild(c);}
+      c.setAttribute("aria-checked",colorOf(b.id)===k);c.onclick=()=>{b.color=k;openColor=null;save();renderHere();render();};sw.appendChild(c);}
     w.appendChild(sw);box.appendChild(w);
   });
   if(!cfg.boards.length)box.innerHTML=`<div class="status">よく乗るバス停を最大5か所まで登録できます。登録したバス停だけが一覧に出ます</div>`;
