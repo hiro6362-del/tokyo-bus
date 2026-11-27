@@ -118,7 +118,7 @@ select{font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:6
 <header>
   <div>
     <h1>帰りの都営バス</h1>
-    <p class="sub">近くのバス停から、帰れる場所へ行くバスを今から乗れる順に</p>
+    <p class="sub">乗る場所から降りる場所へ行くバスを、今から乗れる順に</p>
   </div>
   <div class="clock" id="clock">--:--<small id="today"></small></div>
 </header>
@@ -152,7 +152,7 @@ select{font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:6
 </section>
 
 <section class="panel" aria-labelledby="h-dest">
-  <h2 id="h-dest">帰れる場所 <small id="dest-count"></small></h2>
+  <h2 id="h-dest">降りる場所 <small id="dest-count"></small></h2>
   <div class="dests" id="dests"></div>
   <div class="row" id="dest-add-row">
     <button class="btn ghost small" id="add-dest">＋ バス停名で追加</button>
@@ -172,7 +172,7 @@ select{font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:6
   <ul>
     <li>時刻は東京都交通局の時刻表（公共交通オープンデータセンター提供のデータ、<span id="feedver"></span>）です。遅れは反映していません。</li>
     <li>徒歩時間は直線距離から目安で出しています（分速80m、道の回り道ぶんを少し足しています）。</li>
-    <li>帰れる場所は、登録したバス停から半径400m以内のバス停に止まる便を表示します。到着時刻は目安です。</li>
+    <li>降りる場所は、登録したバス停から半径400m以内のバス停に止まる便を表示します。到着時刻は目安です。</li>
     <li>「登録したバス停」では、現在地を使うと徒歩時間も出ます（使わないときは徒歩時間なしで表示）。</li>
     <li>設定はこのスマホにだけ保存されます。</li>
   </ul>
@@ -294,12 +294,12 @@ function renderDests(){
     const row=document.createElement("div");row.className="destrow";
     row.innerHTML=`<div class="nm">${esc(d.name)}<small>${esc(d.from||"")}</small></div>`;
     const ren=document.createElement("button");ren.className="btn ghost small";ren.textContent="名前";
-    ren.onclick=()=>{const v=prompt("帰れる場所の名前",d.name);if(v&&v.trim()){d.name=v.trim().slice(0,20);save();renderDests();render();}};
+    ren.onclick=()=>{const v=prompt("降りる場所の名前",d.name);if(v&&v.trim()){d.name=v.trim().slice(0,20);save();renderDests();render();}};
     const del=document.createElement("button");del.className="btn ghost small";del.textContent="削除";
     del.onclick=()=>{cfg.dests.splice(i,1);if(cfg.filter===String(i)||+cfg.filter>=cfg.dests.length)cfg.filter="all";save();renderDests();render();};
     row.append(ren,del);box.appendChild(row);
   });
-  if(!cfg.dests.length)box.innerHTML=`<div class="status">家の最寄りなど、帰れるバス停を最大5か所まで登録できます</div>`;
+  if(!cfg.dests.length)box.innerHTML=`<div class="status">家の最寄りや駅など、降りたいバス停を最大5か所まで登録できます</div>`;
   $("dest-count").textContent=`${cfg.dests.length}/5`;
   $("dest-add-row").hidden=cfg.dests.length>=5;
   if(cfg.dests.length>=5)$("dest-search").hidden=true;
@@ -358,7 +358,7 @@ async function render(){
     const dm=here?dist(here.lat,here.lon,p[2]/1e5,p[3]/1e5):null;
     if(saved?boardIds.has(s[0]):dm<=cfg.radius)near.push({pid:s[0],name:s[1],pole:p[1],dm});}
   if(!near.length){list.innerHTML=`<div class="empty">半径${cfg.radius}m以内に都営バスのバス停がありません。範囲を広げてみてください</div>`;return;}
-  // 帰れる場所ごとの到着候補バス停(番号)
+  // 降りる場所ごとの到着候補バス停(番号)
   const destSets=cfg.dests.map(d=>{const m=new Map();STOPS.forEach((x,i)=>{const dm=dist(d.lat,d.lon,x[3]/1e5,x[4]/1e5);if(dm<=400)m.set(i,dm);});return m;});
   const useDests=cfg.dests.map((d,i)=>i).filter(i=>cfg.filter==="all"||String(i)===cfg.filter);
   const svT=activeServices(today),svY=activeServices(yest);
@@ -377,7 +377,7 @@ async function render(){
       let hit=null;
       if(cfg.dests.length){
         const pat=f.p[pi];
-        // 帰れる場所にいちばん近いバス停で降りる(同じなら先に着く方)
+        // 降りる場所にいちばん近いバス停で降りる(同じなら先に着く方)
         for(let k=0;k<pat.length;k+=2){for(const di of useDests){const dm=destSets[di].get(pat[k]);
           if(dm!==undefined&&(!hit||dm<hit.dm))hit={di,dm,stop:STOPS[pat[k]][1],arr:t+pat[k+1]};}}
         if(!hit)continue;
@@ -396,7 +396,7 @@ async function render(){
   out.length=0;out.push(...best.values());
   out.sort((a,b)=>a.t-b.t||a.nb.dm-b.nb.dm);
   list.textContent="";
-  if(!out.length){list.innerHTML=`<div class="empty">${cfg.dests.length?"これから3時間以内に、帰れる場所へ行くバスはありません":"これから3時間以内のバスはありません"}</div>`;return;}
+  if(!out.length){list.innerHTML=`<div class="empty">${cfg.dests.length?"これから3時間以内に、降りる場所へ行くバスはありません":"これから3時間以内のバスはありません"}</div>`;return;}
   const limit=showAll?out.length:25;
   for(const d of out.slice(0,limit)){
     const diff=d.t-n.min,margin=diff-d.walk,leave=d.t-d.walk;
