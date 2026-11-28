@@ -1,66 +1,76 @@
-実行: 2026-11-27T23:10:18Z
+実行: 2026-11-28T01:00:16Z
 == public GTFS-RT VehiclePosition
 URL: https://api-public.odpt.org/api/v4/gtfs/realtime/ToeiBus
-結果: 200 39607 application/octet-stream
+結果: 200 44365 application/octet-stream
 CORS: Access-Control-Allow-Origin: *
 
 .
 .2.0.......S
-.L186"K
+.F636"K
 .
-.04601-1-85-160-0803*.0020. .B.
-.L186..L186.
-..y.B.v..C..:.2546-01(......S
-.D921"K
+.00106-1-01-160-0950*.0030. .B.
+.F636..F636.
+....B.q..C..:.2579-01(......S
+.C202"K
 .
-.04601-2-85-160-0807*.0020. .B.
-.D921..D921.
-.Ue.B....C..:.2543-02(......S
-.G787"K
+.00107-2-01-160-0951*.0030. .B.
+.C202..C202.
+.!..B.k..C..:.2596-02(......S
+.L305"K
 .
-.04601-2-85-160-0756*.0020. .B.
-.G787..G787.
-.`{.B....C..:.2547-01(......S
-.F625"K
+.00107-2-01-160-0932*.0030. .B.
+.L305..L305.
+.t..B.i..C..:.2579-02(......S
+.F557"K
 .
-.00107-1-01-160-080
+.08501-1-09-160-095
 == key GTFS-RT VehiclePosition
 URL: https://api.odpt.org/api/v4/gtfs/realtime/ToeiBus?KEY
-結果: 200 39607 application/octet-stream
+結果: 200 44365 application/octet-stream
 CORS: Access-Control-Allow-Origin: *
 
 .
 .2.0.......S
-.L186"K
+.F636"K
 .
-.04601-1-85-160-0803*.0020. .B.
-.L186..L186.
-..y.B.v..C..:.2546-01(......S
-.D921"K
+.00106-1-01-160-0950*.0030. .B.
+.F636..F636.
+....B.q..C..:.2579-01(......S
+.C202"K
 .
-.04601-2-85-160-0807*.0020. .B.
-.D921..D921.
-.Ue.B....C..:.2543-02(......S
-.G787"K
+.00107-2-01-160-0951*.0030. .B.
+.C202..C202.
+.!..B.k..C..:.2596-02(......S
+.L305"K
 .
-.04601-2-85-160-0756*.0020. .B.
-.G787..G787.
-.`{.B....C..:.2547-01(......S
-.F625"K
+.00107-2-01-160-0932*.0030. .B.
+.L305..L305.
+.t..B.i..C..:.2579-02(......S
+.F557"K
 .
-.00107-1-01-160-080
+.08501-1-09-160-095
 == public odpt:Bus
 URL: https://api-public.odpt.org/api/v4/odpt:Bus?odpt:operator=odpt.Operator:Toei
-結果: 200 435499 application/json; charset=utf-8
+結果: 200 487283 application/json; charset=utf-8
 CORS: Access-Control-Allow-Origin: *
-[{"@id":null,"@type":"odpt:Bus","dc:date":"2026-11-28T08:09:31+09:00","@context":"http://vocab.odpt.org/context_odpt_Bus.jsonld","dct:valid":"2026-11-28T08:10:01+09:00","odpt:note":"........................... ............................................. ........................","owl:sameAs":"odpt
+[{"@id":"urn:ucode:_00001C0000000000000100000363ED9A","@type":"odpt:Bus","dc:date":"2026-11-28T09:59:31+09:00","@context":"http://vocab.odpt.org/context_odpt_Bus.jsonld","dct:valid":"2026-11-28T10:00:01+09:00","odpt:note":"......... ........................... .................................","owl
 == key odpt:Bus
 URL: https://api.odpt.org/api/v4/odpt:Bus?odpt:operator=odpt.Operator:Toei&KEY
-結果: 200 435499 application/json; charset=utf-8
+結果: 200 487283 application/json; charset=utf-8
 CORS: Access-Control-Allow-Origin: *
-[{"@id":null,"@type":"odpt:Bus","dc:date":"2026-11-28T08:09:31+09:00","@context":"http://vocab.odpt.org/context_odpt_Bus.jsonld","dct:valid":"2026-11-28T08:10:01+09:00","odpt:note":"........................... ............................................. ........................","owl:sameAs":"odpt
+[{"@id":"urn:ucode:_00001C0000000000000100000363ED9A","@type":"odpt:Bus","dc:date":"2026-11-28T09:59:31+09:00","@context":"http://vocab.odpt.org/context_odpt_Bus.jsonld","dct:valid":"2026-11-28T10:00:01+09:00","odpt:note":"......... ........................... .................................","owl
 == key GTFS-RT TripUpdate
 URL: https://api.odpt.org/api/v4/gtfs/realtime/toei_odpt_train_trip_update?KEY
 結果: 404 16 text/html; charset=utf-8
 CORS: Access-Control-Allow-Origin: *
 There is no data
+== GSI address search
+URL: msearch
+結果: 200 167 application/json; charset=utf-8
+CORS: access-control-allow-origin: *
+[{"geometry":{"coordinates":[139.864929,35.648903],"type":"Point"},"type":"Feature","properties":{"addressCode":"","title":"......................................."}}]
+== goo.gl short
+URL: maps.app.goo.gl
+結果: 400 9233 text/html; charset=utf-8
+CORS: なし
+<!doctype html><head><title>Invalid Dynamic Link</title><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="color: rgba(0,0,0,0.87); font-family: Roboto,RobotoDraft,Helvetica,Arial,sans-serif; font-size: 16px; line-height: 24px; margin-top: 48px; margin: 0 auto; m
