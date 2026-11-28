@@ -353,8 +353,17 @@ function renderDests(){
 }
 // 地図アプリから共有・貼り付けされた文字から場所を探す
 // 1) 緯度経度 2) バス停名 3) 住所(国土地理院の住所検索) の順に試す
+// Googleマップの短い共有リンクを座標に変える中継役(Cloudflare Workers、worker/resolve.js)
+const RESOLVER="";
 async function resolvePlace(raw){
-  const text=(raw||"").normalize("NFKC");
+  let text=(raw||"").normalize("NFKC");
+  const short=text.match(/https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl)\/\S+/);
+  if(short&&RESOLVER&&!/!3d|@\d|\d{2}\.\d{3,}\s*,/.test(text)){
+    try{const r=await fetch(RESOLVER+"?url="+encodeURIComponent(short[0]));const j=await r.json();
+      if(j&&j.lat){const nm=(j.name||"").normalize("NFKC").replace(/^〒?\d{3}-\d{4}\s*/,"").replace(/^日本、?\s*/,"");
+        const own=text.replace(short[0],"").trim().split("\n")[0].trim();
+        return {name:(own||nm||"地図の場所").slice(0,20),lat:j.lat,lon:j.lon,from:(nm||"地図")+" 付近"};}}catch(e){}
+  }
   const pats=[/@(-?\d{1,3}\.\d+),(-?\d{1,3}\.\d+)/,/!3d(-?\d{1,3}\.\d+)!4d(-?\d{1,3}\.\d+)/,/[?&](?:q|ll|query|destination)=(-?\d{1,3}\.\d+),\s*(-?\d{1,3}\.\d+)/,/(-?\d{2}\.\d{3,})\s*[,、 ]\s*(-?\d{3}\.\d{3,})/];
   let dec=text;try{dec=decodeURIComponent(text)}catch(e){}
   const lines=dec.split(/\n|\s{2,}/).map(x=>x.trim()).filter(x=>x&&!/^https?:/.test(x));
