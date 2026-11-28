@@ -354,7 +354,7 @@ function renderDests(){
 // 地図アプリから共有・貼り付けされた文字から場所を探す
 // 1) 緯度経度 2) バス停名 3) 住所(国土地理院の住所検索) の順に試す
 // Googleマップの短い共有リンクを座標に変える中継役(Cloudflare Workers、worker/resolve.js)
-const RESOLVER="";
+const RESOLVER="https://noriori.hiro-6362.workers.dev";
 async function resolvePlace(raw){
   let text=(raw||"").normalize("NFKC");
   const short=text.match(/https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl)\/\S+/);
