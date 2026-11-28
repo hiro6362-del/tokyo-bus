@@ -47,6 +47,7 @@ button.chip[aria-pressed="true"]{background:var(--dest);border-color:var(--dest)
 .status{font-size:.85rem;color:var(--muted)}
 .status b{color:var(--fg)}
 .search{display:flex;flex-direction:column;gap:6px}
+.search textarea{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);width:100%;resize:vertical}
 .search input{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);width:100%}
 .results{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .results:empty{display:none}
@@ -134,6 +135,15 @@ select{font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:6
   <div class="clock" id="clock">--:--<small id="today"></small></div>
 </header>
 
+<section class="panel" id="share-box" hidden aria-labelledby="h-share">
+  <h2 id="h-share">共有された場所</h2>
+  <div class="status" id="share-status"></div>
+  <div class="row" id="share-btns" hidden>
+    <button class="btn small" id="share-dest">降りる場所に登録</button>
+    <button class="btn ghost small" id="share-board">近くの乗るバス停を選ぶ</button>
+    <button class="btn ghost small" id="share-close">閉じる</button>
+  </div>
+</section>
 <section class="panel" aria-labelledby="h-here">
   <h2 id="h-here">乗る場所 <small id="radius-wrap">半径 <select id="radius" aria-label="探す範囲"><option value="200">200m</option><option value="400" selected>400m</option><option value="600">600m</option><option value="800">800m</option></select></small></h2>
   <div class="row" role="group" aria-label="乗る場所の決め方">
@@ -145,7 +155,13 @@ select{font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:6
     <div class="row" id="board-add-row">
       <button class="btn ghost small" id="add-board">＋ バス停名で追加</button>
       <button class="btn ghost small" id="add-board-near">＋ 近くのバス停から追加</button>
+      <button class="btn ghost small" id="add-board-map">＋ 地図アプリから</button>
     </div>
+    <div class="search" id="board-map" hidden>
+      <textarea id="board-map-q" rows="3" placeholder="Googleマップの「共有」→「コピー」した内容、住所、緯度経度などを貼り付け"></textarea>
+      <div class="row"><button class="btn small" id="board-map-go">この場所の近くのバス停を探す</button></div>
+    </div>
+    <div class="status" id="board-status" hidden></div>
     <div class="search" id="board-search" hidden>
       <input type="search" id="board-q" placeholder="乗るバス停名（ひらがなでもOK）" autocomplete="off">
       <div class="results" id="board-results"></div>
@@ -168,7 +184,13 @@ select{font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:6
   <div class="row" id="dest-add-row">
     <button class="btn ghost small" id="add-dest">＋ バス停名で追加</button>
     <button class="btn ghost small" id="add-dest-here">＋ いまいる場所を追加</button>
+    <button class="btn ghost small" id="add-dest-map">＋ 地図アプリから</button>
   </div>
+  <div class="search" id="dest-map" hidden>
+    <textarea id="dest-map-q" rows="3" placeholder="Googleマップの「共有」→「コピー」した内容、住所、緯度経度などを貼り付け"></textarea>
+    <div class="row"><button class="btn small" id="dest-map-go">この場所を登録</button></div>
+  </div>
+  <div class="status" id="dest-status" hidden></div>
   <div class="search" id="dest-search" hidden>
     <input type="search" id="dest-q" placeholder="降りたいバス停名（例: 葛西駅前）" autocomplete="off">
     <div class="results" id="dest-results"></div>
@@ -329,6 +351,35 @@ function renderDests(){
     mk("all","すべて");cfg.dests.forEach((d,i)=>mk(String(i),d.name));
   }
 }
+// 地図アプリから共有・貼り付けされた文字から場所を探す
+// 1) 緯度経度 2) バス停名 3) 住所(国土地理院の住所検索) の順に試す
+async function resolvePlace(raw){
+  const text=(raw||"").normalize("NFKC");
+  const pats=[/@(-?\d{1,3}\.\d+),(-?\d{1,3}\.\d+)/,/!3d(-?\d{1,3}\.\d+)!4d(-?\d{1,3}\.\d+)/,/[?&](?:q|ll|query|destination)=(-?\d{1,3}\.\d+),\s*(-?\d{1,3}\.\d+)/,/(-?\d{2}\.\d{3,})\s*[,、 ]\s*(-?\d{3}\.\d{3,})/];
+  let dec=text;try{dec=decodeURIComponent(text)}catch(e){}
+  const lines=dec.split(/\n|\s{2,}/).map(x=>x.trim()).filter(x=>x&&!/^https?:/.test(x));
+  const name0=(lines.find(l=>!/^〒|\d{3}-\d{4}/.test(l)&&!/^-?\d{1,3}\.\d+/.test(l)&&!/[都道府県].*[区市町村]/.test(l))||lines[0]||"").replace(/https?:\S+/g,"").trim().slice(0,20);
+  for(const re of pats){const m=dec.match(re);if(m){const lat=+m[1],lon=+m[2];if(lat>20&&lat<50&&lon>120&&lon<155)return {name:name0||"地図の場所",lat,lon,from:"地図から登録"};}}
+  for(const l of lines){const n=norm(l);const s=STOPS.find(x=>norm(x[1])===n||norm(x[1])===n.replace(/\(.*\)$/,""));if(s)return {name:s[1],lat:s[3]/1e5,lon:s[4]/1e5,from:s[1]+" の近く"};}
+  const cands=[];
+  for(const l of lines){const a=l.replace(/^.*?〒?\d{3}-\d{4}\s*/,"").replace(/^日本、?\s*/,"").trim();if(/[都道府県区市町村丁目番地]|\d+-\d+/.test(a))cands.push(a);}
+  if(!cands.length&&lines.length)cands.push(lines.join(" "));
+  for(const q of cands){
+    try{const r=await fetch("https://msearch.gsi.go.jp/address-search/AddressSearch?q="+encodeURIComponent(q));
+      const j=await r.json();if(Array.isArray(j)&&j.length){const [lon,lat]=j[0].geometry.coordinates;return {name:name0||q.slice(0,20),lat,lon,from:(j[0].properties.title||q)+" 付近"};}}catch(e){}
+  }
+  return null;
+}
+async function addDestFromText(text){
+  const st=$("dest-status");st.hidden=false;
+  if(cfg.dests.length>=5){st.textContent="降りる場所は5か所までです。どれか削除してから登録してください";return;}
+  st.textContent="場所を調べています…";
+  const p=await resolvePlace(text);
+  if(!p){st.textContent=/goo\.gl|maps\.app/.test(text)?"この共有リンクからは場所がわかりませんでした。Googleマップで住所をコピーして貼り付けるか、地図を長押しして出る緯度経度をコピーして貼り付けてください":"場所が見つかりませんでした。住所やバス停名で試してみてください";$("dest-map").hidden=false;$("dest-map-q").value=text;return;}
+  const v=prompt("降りる場所の名前",p.name);if(v===null){st.hidden=true;return;}
+  addDest((v.trim()||p.name),p.lat,p.lon,p.from);$("dest-map").hidden=true;$("dest-map-q").value="";
+  st.textContent=`「${(v.trim()||p.name).slice(0,20)}」を降りる場所に登録しました`;
+}
 function addDest(name,lat,lon,from){
   if(cfg.dests.length>=5)return;
   cfg.dests.push({name:name.slice(0,20),lat,lon,from});save();renderDests();render();
@@ -362,7 +413,7 @@ function renderBoards(){
 function addBoard(s){
   if(cfg.boards.length>=5||cfg.boards.some(b=>b.id===s[0]))return;
   const used=new Set(cfg.boards.map(b=>b.color));const free=COLORS.find(c=>!used.has(c[0]));
-  cfg.boards.push({id:s[0],name:s[1],color:free?free[0]:"green"});save();$("board-search").hidden=true;$("board-q").value="";$("board-results").textContent="";renderHere();render();
+  cfg.boards.push({id:s[0],name:s[1],color:free?free[0]:"green"});save();$("board-status").hidden=true;$("board-search").hidden=true;$("board-q").value="";$("board-results").textContent="";renderHere();render();
 }
 // --- リアルタイム(都営バスの走行位置 GTFS-RT。トークン不要) ---
 const RT_URL="https://api-public.odpt.org/api/v4/gtfs/realtime/ToeiBus";
@@ -508,6 +559,13 @@ function gps(cb){
   },e=>{st.textContent=e.code===1?"位置情報が許可されていません。ブラウザの設定で許可するか、バス停名で選んでください":"現在地が取れませんでした。もう一度押すか、バス停名で選んでください";},{enableHighAccuracy:true,timeout:15000,maximumAge:60000});
 }
 
+let sharedPlace=null;
+function showNearBoards(pt){
+    const box=$("board-results");box.textContent="";$("board-search").hidden=false;$("board-q").hidden=true;
+    const list=STOPS.map(s=>[dist(pt.lat,pt.lon,s[3]/1e5,s[4]/1e5),s]).filter(x=>x[0]<=800).sort((a,b)=>a[0]-b[0]).slice(0,12);
+    if(!list.length)box.innerHTML=`<div class="empty">近く(800m以内)に都営バスのバス停がありません</div>`;
+    for(const [dm,s] of list){const b=document.createElement("button");b.type="button";const done=cfg.boards.some(x=>x.id===s[0]);b.disabled=done;b.innerHTML=`${esc(s[1])}<small>約${Math.round(dm/10)*10}m${done?"・登録済み":""}</small>`;b.onclick=()=>addBoard(s);box.appendChild(b);}
+}
 async function init(){
   $("list").addEventListener("click",e=>{const b=e.target.closest("button[data-stop]");if(!b)return;const wasOpen=!!detail;detail=b.dataset.stop;onlyDest=true;
     // スマホの戻るボタンで一覧に戻れるよう、履歴を1つ積む
@@ -527,13 +585,22 @@ async function init(){
   document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{cfg.mode=b.dataset.mode;save();showAll=false;renderHere();render();});
   $("add-board").onclick=()=>{const s=$("board-search");s.hidden=!s.hidden;if(!s.hidden){$("board-results").textContent="";$("board-q").hidden=false;$("board-q").focus();}};
   $("add-board-near").onclick=()=>gps(showNear);
-  const showNear=()=>{
-    const box=$("board-results");box.textContent="";$("board-search").hidden=false;$("board-q").hidden=true;
-    const list=STOPS.map(s=>[dist(cfg.here.lat,cfg.here.lon,s[3]/1e5,s[4]/1e5),s]).filter(x=>x[0]<=800).sort((a,b)=>a[0]-b[0]).slice(0,12);
-    if(!list.length)box.innerHTML=`<div class="empty">近く(800m以内)に都営バスのバス停がありません</div>`;
-    for(const [dm,s] of list){const b=document.createElement("button");b.type="button";const done=cfg.boards.some(x=>x.id===s[0]);b.disabled=done;b.innerHTML=`${esc(s[1])}<small>約${Math.round(dm/10)*10}m${done?"・登録済み":""}</small>`;b.onclick=()=>addBoard(s);box.appendChild(b);}
-  };
+  const showNear=()=>showNearBoards(cfg.here);
+  $("add-board-map").onclick=()=>{const s=$("board-map");s.hidden=!s.hidden;if(!s.hidden)$("board-map-q").focus();};
+  $("board-map-go").onclick=async()=>{const st=$("board-status");st.hidden=false;st.textContent="場所を調べています…";
+    const p=await resolvePlace($("board-map-q").value);
+    if(!p){st.textContent="場所が見つかりませんでした。住所や緯度経度で試してみてください";return;}
+    st.textContent=`「${p.name}」の近くのバス停です。乗るバス停を選んでください`;$("board-map").hidden=true;$("board-map-q").value="";showNearBoards(p);};
+  $("share-close").onclick=()=>{$("share-box").hidden=true;};
+  $("share-dest").onclick=()=>{const p=sharedPlace;if(!p)return;$("share-box").hidden=true;
+    if(cfg.dests.length>=5){alert("降りる場所は5か所までです。どれか削除してから登録してください");return;}
+    const v=prompt("降りる場所の名前",p.name);if(v===null)return;addDest(v.trim()||p.name,p.lat,p.lon,p.from);$("h-dest").scrollIntoView({block:"start"});};
+  $("share-board").onclick=()=>{const p=sharedPlace;if(!p)return;$("share-box").hidden=true;
+    if(cfg.mode!=="saved"){cfg.mode="saved";save();renderHere();render();}
+    const st=$("board-status");st.hidden=false;st.textContent=`「${p.name}」の近くのバス停です。乗るバス停を選んでください`;showNearBoards(p);$("h-here").scrollIntoView({block:"start"});};
   $("pick-here").onclick=()=>{const s=$("here-search");s.hidden=!s.hidden;if(!s.hidden)$("here-q").focus();};
+  $("add-dest-map").onclick=()=>{const s=$("dest-map");s.hidden=!s.hidden;if(!s.hidden)$("dest-map-q").focus();};
+  $("dest-map-go").onclick=()=>addDestFromText($("dest-map-q").value);
   $("add-dest").onclick=()=>{const s=$("dest-search");s.hidden=!s.hidden;if(!s.hidden)$("dest-q").focus();};
   $("add-dest-here").onclick=()=>{
     if(!cfg.here){alertBox("先に、いまいる場所を決めてください");return;}
@@ -548,6 +615,16 @@ async function init(){
   bindSearch($("here-q"),$("here-results"),s=>{cfg.here={name:s[1],lat:s[3]/1e5,lon:s[4]/1e5};cfg.useGps=false;save();$("here-search").hidden=true;renderHere();render();});
   bindSearch($("board-q"),$("board-results"),addBoard);
   bindSearch($("dest-q"),$("dest-results"),s=>{addDest(s[1],s[3]/1e5,s[4]/1e5,s[1]+" の近く");$("dest-search").hidden=true;});
+  // Androidの「共有」からこのアプリが選ばれたとき(share_target)
+  const qs=new URLSearchParams(location.search);
+  if(qs.has("text")||qs.has("url")||qs.has("title")){
+    const shared=[qs.get("title"),qs.get("text"),qs.get("url")].filter(Boolean).join("\n");
+    try{history.replaceState(null,"",location.pathname)}catch(e){}
+    const box=$("share-box"),st=$("share-status");box.hidden=false;$("share-btns").hidden=true;st.textContent="場所を調べています…";
+    resolvePlace(shared).then(p=>{sharedPlace=p;
+      if(!p){st.textContent=/goo\.gl|maps\.app/.test(shared)?"この共有リンクからは場所がわかりませんでした。Googleマップで住所や、地図を長押しして出る緯度経度をコピーして「＋ 地図アプリから」に貼り付けてください":"場所が見つかりませんでした";$("share-btns").hidden=false;$("share-dest").hidden=true;$("share-board").hidden=true;return;}
+      st.innerHTML=`<b>${esc(p.name)}</b>（${esc(p.from)}）`;$("share-btns").hidden=false;$("share-dest").hidden=false;$("share-board").hidden=false;});
+  }
   if(cfg.useGps&&cfg.mode!=="saved")gps();
   render();
 }
