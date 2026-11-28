@@ -33,6 +33,8 @@ jobs:
           try "public odpt:Bus" "https://api-public.odpt.org/api/v4/odpt:Bus?odpt:operator=odpt.Operator:Toei" "https://api-public.odpt.org/api/v4/odpt:Bus?odpt:operator=odpt.Operator:Toei"
           try "key odpt:Bus" "https://api.odpt.org/api/v4/odpt:Bus?odpt:operator=odpt.Operator:Toei&KEY" "https://api.odpt.org/api/v4/odpt:Bus?odpt:operator=odpt.Operator:Toei&$K"
           try "key GTFS-RT TripUpdate" "https://api.odpt.org/api/v4/gtfs/realtime/toei_odpt_train_trip_update?KEY" "https://api.odpt.org/api/v4/gtfs/realtime/ToeiBus_trip_update?$K"
+          try "GSI address search" "msearch" "https://msearch.gsi.go.jp/address-search/AddressSearch?q=%E6%9D%B1%E4%BA%AC%E9%83%BD%E6%B1%9F%E6%88%B8%E5%B7%9D%E5%8C%BA%E8%87%A8%E6%B5%B7%E7%94%BA3"
+          try "goo.gl short" "maps.app.goo.gl" "https://maps.app.goo.gl/"
           sed -i "s/${ODPT_KEY}/***/g" $out
           mkdir -p data-sample && curl -sS -o data-sample/rt.bin "https://api-public.odpt.org/api/v4/gtfs/realtime/ToeiBus"
           date -u +%FT%TZ > data-sample/rt.time
