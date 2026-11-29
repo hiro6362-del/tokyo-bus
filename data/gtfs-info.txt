@@ -15,11 +15,11 @@ attribution_id,agency_id,route_id,trip_id,organization_name,is_producer,is_opera
 
 == calendar.txt (60行)
 service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date
-01-100,0,0,0,0,0,0,1,20261128,20291127
-01-160,0,0,0,0,0,1,0,20261128,20291127
-01-170,1,1,1,1,1,0,0,20261128,20291127
+01-100,0,0,0,0,0,0,1,20261129,20291128
+01-160,0,0,0,0,0,1,0,20261129,20291128
+01-170,1,1,1,1,1,0,0,20261129,20291128
 
-== calendar_dates.txt (310行)
+== calendar_dates.txt (314行)
 service_id,date,exception_type
 81-171,20261130,1
 81-170,20261130,2
@@ -39,7 +39,7 @@ fare_id,route_id,origin_id,destination_id,contains_id
 
 == feed_info.txt (1行)
 feed_publisher_name,feed_publisher_url,feed_lang,feed_start_date,feed_end_date,feed_version
-東京都交通局,https://www.kotsu.metro.tokyo.jp/,ja,20261128,20291127,20261128_030925
+東京都交通局,https://www.kotsu.metro.tokyo.jp/,ja,20261129,20291128,20261129_030828
 
 == office_jp.txt (20行)
 office_id,office_name,office_url,office_phone
